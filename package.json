@@ -1,0 +1,14 @@
+{
+  "name": "kwality-platform",
+  "private": true,
+  "scripts": {
+    "dev:web": "pnpm --filter @kwality/web dev",
+    "dev:admin": "pnpm --filter @kwality/admin dev",
+    "build:web": "pnpm --filter @kwality/web build",
+    "build:admin": "pnpm --filter @kwality/admin build",
+    "build": "pnpm --filter @kwality/web build && pnpm --filter @kwality/admin build"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}

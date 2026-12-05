@@ -1,0 +1,553 @@
+"use client";
+
+import React, { Suspense, useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import {
+  Truck,
+  ShoppingBag,
+  CreditCard,
+  CheckCircle2,
+  MapPin,
+  Search,
+  Clock,
+} from "lucide-react";
+import { INITIAL_DB, type Order, type BranchId } from "@kwality/shared";
+import { useCart } from "@/context/CartContext";
+
+const TRACKING_STEPS = [
+  { key: "PAID", label: "Payment Confirmed" },
+  { key: "ACCEPTED", label: "Accepted" },
+  { key: "PREPARING", label: "Preparing" },
+  { key: "READY", label: "Ready" },
+  { key: "OUT_FOR_DELIVERY", label: "Out for Delivery" },
+  { key: "DELIVERED", label: "Delivered" },
+];
+
+function OrderContent() {
+  const searchParams = useSearchParams();
+  const branchParam = searchParams.get("branch") as BranchId | null;
+
+  const {
+    branchId,
+    setBranchId,
+    orderType,
+    setOrderType,
+    items,
+    subtotal,
+    clearCart,
+  } = useCart();
+
+  useEffect(() => {
+    if (
+      branchParam === "california-ave" ||
+      branchParam === "panama-ln"
+    ) {
+      setBranchId(branchParam);
+    }
+  }, [branchParam, setBranchId]);
+
+  const branch =
+    INITIAL_DB.branches.find((b) => b.id === branchId) ?? INITIAL_DB.branches[0];
+
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [scheduledTime, setScheduledTime] = useState("ASAP (30–40 mins)");
+  const [couponCode, setCouponCode] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
+  const [notes, setNotes] = useState("");
+  const [placing, setPlacing] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Order Tracking lookup
+  const [trackQuery, setTrackQuery] = useState("KW1084");
+  const [trackedOrder, setTrackedOrder] = useState<Order | null>(null);
+  const [trackError, setTrackError] = useState<string | null>(null);
+
+  const discount =
+    appliedCoupon === "KWALITY10" && subtotal >= 25
+      ? subtotal * 0.1
+      : appliedCoupon === "KULFI5" && subtotal >= 20
+      ? 5
+      : 0;
+  const deliveryFee = orderType === "DELIVERY" ? branch.deliveryFee : 0;
+  const taxable = Math.max(0, subtotal - discount);
+  const tax = taxable * 0.0825;
+  const total = taxable + tax + deliveryFee;
+
+  const handleApplyCoupon = () => {
+    const code = couponCode.trim().toUpperCase();
+    if (code === "KWALITY10" || code === "KULFI5") {
+      setAppliedCoupon(code);
+    } else {
+      setAppliedCoupon(null);
+      setError("Invalid coupon code. Try KWALITY10 for 10% off orders $25+.");
+    }
+  };
+
+  const handlePlaceOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (items.length === 0) {
+      setError("Your cart is empty. Please add dishes from the menu first.");
+      return;
+    }
+    setPlacing(true);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          branchId,
+          orderType,
+          customerName,
+          customerPhone,
+          customerEmail,
+          deliveryAddress,
+          scheduledTime,
+          couponCode: appliedCoupon,
+          notes,
+          items: items.map((i) => ({
+            menuItemId: i.menuItem.id,
+            quantity: i.quantity,
+            variation: i.variation,
+            addons: i.addons,
+            spiceLevel: i.spiceLevel,
+            specialInstructions: i.specialInstructions,
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Could not place order.");
+        return;
+      }
+      setPlacedOrder(data.order);
+      setTrackedOrder(data.order);
+      setTrackQuery(data.order.orderNumber);
+      clearCart();
+    } catch {
+      setError("Network error while placing order.");
+    } finally {
+      setPlacing(false);
+    }
+  };
+
+  const handleTrackLookup = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setTrackError(null);
+    try {
+      const res = await fetch(
+        `/api/orders?orderNumber=${encodeURIComponent(trackQuery.trim())}`
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setTrackedOrder(null);
+        setTrackError("Order not found. Check your order number (e.g. KW1084).");
+        return;
+      }
+      setTrackedOrder(data.order);
+    } catch {
+      setTrackError("Unable to fetch order status.");
+    }
+  };
+
+  useEffect(() => {
+    handleTrackLookup();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-14">
+      <div>
+        <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
+          Pickup &amp; Local Delivery
+        </span>
+        <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold text-[#241918]">
+          Order Online
+        </h1>
+      </div>
+
+      {placedOrder ? (
+        <div className="rounded-3xl bg-white border border-[#E7DAC8] p-8 text-center shadow-md max-w-2xl mx-auto">
+          <CheckCircle2 className="w-14 h-14 text-emerald-600 mx-auto mb-3" />
+          <h2 className="font-serif text-3xl font-bold text-[#241918]">
+            Order #{placedOrder.orderNumber} Confirmed!
+          </h2>
+          <p className="mt-2 text-sm text-[#6C5B57]">
+            Stripe payment ({placedOrder.paymentIntentId}) verified. Sent to{" "}
+            <strong>{branch.name}</strong>.
+          </p>
+          <div className="mt-6 flex justify-center gap-3">
+            <a
+              href="#track"
+              className="rounded-full bg-[#A81820] text-white px-6 py-2.5 text-sm font-semibold"
+            >
+              Track Live Status
+            </a>
+            <Link
+              href="/menu"
+              className="rounded-full border border-[#E7DAC8] px-6 py-2.5 text-sm font-semibold text-[#241918]"
+            >
+              Order More
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <form
+          onSubmit={handlePlaceOrder}
+          className="grid grid-cols-1 lg:grid-cols-12 gap-8"
+        >
+          {/* Left: Branch, Delivery/Pickup & Payment */}
+          <div className="lg:col-span-7 space-y-6">
+            {/* Order Type */}
+            <div className="rounded-2xl bg-white border border-[#E7DAC8] p-6 shadow-xs space-y-4">
+              <h2 className="font-serif text-xl font-bold text-[#241918]">
+                1. Delivery or Pickup
+              </h2>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setOrderType("DELIVERY")}
+                  className={`rounded-xl border p-4 text-left transition cursor-pointer ${
+                    orderType === "DELIVERY"
+                      ? "bg-[#A81820] border-[#A81820] text-white"
+                      : "border-[#E7DAC8] text-[#241918]"
+                  }`}
+                >
+                  <Truck className="w-5 h-5 mb-1.5" />
+                  <div className="font-bold text-sm">Delivery</div>
+                  <div className="text-xs opacity-85">
+                    Delivered to your doorstep
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrderType("PICKUP")}
+                  className={`rounded-xl border p-4 text-left transition cursor-pointer ${
+                    orderType === "PICKUP"
+                      ? "bg-[#A81820] border-[#A81820] text-white"
+                      : "border-[#E7DAC8] text-[#241918]"
+                  }`}
+                >
+                  <ShoppingBag className="w-5 h-5 mb-1.5" />
+                  <div className="font-bold text-sm">Pickup</div>
+                  <div className="text-xs opacity-85">
+                    Order ahead &amp; pick up in-store
+                  </div>
+                </button>
+              </div>
+
+              {/* Branch Selection */}
+              <div className="pt-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#6C5B57] mb-2">
+                  Select Bakersfield Location
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {INITIAL_DB.branches.map((b) => (
+                    <button
+                      type="button"
+                      key={b.id}
+                      onClick={() => setBranchId(b.id)}
+                      className={`rounded-xl border p-3.5 text-left text-xs transition cursor-pointer ${
+                        branchId === b.id
+                          ? "border-[#A81820] bg-[#FAF6F0]"
+                          : "border-[#E7DAC8]"
+                      }`}
+                    >
+                      <div className="font-bold text-sm text-[#241918] flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#A81820]" />
+                        {b.shortName}
+                      </div>
+                      <div className="text-[#6C5B57] mt-1">{b.address}</div>
+                      <div className="text-[#6C5B57]">{b.phone}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Customer & Address */}
+            <div className="rounded-2xl bg-white border border-[#E7DAC8] p-6 shadow-xs space-y-4">
+              <h2 className="font-serif text-xl font-bold text-[#241918]">
+                2. Contact &amp; {orderType === "DELIVERY" ? "Delivery" : "Pickup"} Details
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <input
+                  required
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Full Name *"
+                  className="rounded-xl border border-[#E7DAC8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A81820]"
+                />
+                <input
+                  required
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="Phone Number *"
+                  className="rounded-xl border border-[#E7DAC8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A81820]"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <input
+                  type="email"
+                  required
+                  value={customerEmail}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  placeholder="Email Address *"
+                  className="rounded-xl border border-[#E7DAC8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A81820]"
+                />
+                <select
+                  value={scheduledTime}
+                  onChange={(e) => setScheduledTime(e.target.value)}
+                  className="rounded-xl border border-[#E7DAC8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A81820]"
+                >
+                  <option>ASAP (30–40 mins)</option>
+                  <option>In 1 Hour</option>
+                  <option>Tonight 7:00 PM</option>
+                  <option>Tonight 8:00 PM</option>
+                </select>
+              </div>
+              {orderType === "DELIVERY" && (
+                <input
+                  required
+                  value={deliveryAddress}
+                  onChange={(e) => setDeliveryAddress(e.target.value)}
+                  placeholder="Delivery Street Address, Bakersfield, CA *"
+                  className="w-full rounded-xl border border-[#E7DAC8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A81820]"
+                />
+              )}
+              <input
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Order instructions (gate code, extra napkins, etc.)"
+                className="w-full rounded-xl border border-[#E7DAC8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A81820]"
+              />
+            </div>
+
+            {/* Stripe Payment Section */}
+            <div className="rounded-2xl bg-white border border-[#E7DAC8] p-6 shadow-xs space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif text-xl font-bold text-[#241918] flex items-center gap-2">
+                  <CreditCard className="w-5 h-5 text-[#A81820]" />
+                  <span>3. Secure Stripe Payment</span>
+                </h2>
+                <span className="text-[11px] font-semibold bg-[#FAF6F0] border border-[#E7DAC8] px-2.5 py-1 rounded-full text-[#6C5B57]">
+                  Cards • Apple Pay • Google Pay
+                </span>
+              </div>
+              <p className="text-xs text-[#6C5B57]">
+                Prices, taxes, and delivery fees are validated server-side via
+                Stripe PaymentIntents.
+              </p>
+              <div className="rounded-xl border border-[#E7DAC8] bg-[#FAF6F0] p-4 text-xs text-[#241918]">
+                Stripe Checkout Sandbox Ready — submitting places a verified
+                test order directly into the Kwality Admin Dashboard.
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Order Summary */}
+          <div className="lg:col-span-5">
+            <div className="rounded-2xl bg-white border border-[#E7DAC8] p-6 shadow-sm sticky top-28 space-y-4">
+              <h2 className="font-serif text-xl font-bold text-[#241918]">
+                Order Summary
+              </h2>
+
+              {items.length === 0 ? (
+                <div className="py-6 text-center text-sm text-[#6C5B57]">
+                  Your cart is empty.{" "}
+                  <Link href="/menu" className="text-[#A81820] underline font-semibold">
+                    Browse Menu
+                  </Link>
+                </div>
+              ) : (
+                <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
+                  {items.map((item) => (
+                    <div
+                      key={item.key}
+                      className="flex justify-between text-xs border-b border-[#F5EDE2] pb-2"
+                    >
+                      <div>
+                        <span className="font-bold text-[#241918]">
+                          {item.quantity}x {item.menuItem.name}
+                        </span>
+                        <div className="text-[#6C5B57]">
+                          {[item.variation, item.spiceLevel]
+                            .filter(Boolean)
+                            .join(" • ")}
+                        </div>
+                      </div>
+                      <span className="font-semibold text-[#241918]">
+                        ${(item.unitPrice * item.quantity).toFixed(2)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Promo Code */}
+              <div className="flex gap-2 pt-2">
+                <input
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value)}
+                  placeholder="Promo code (e.g. KWALITY10)"
+                  className="flex-1 rounded-xl border border-[#E7DAC8] px-3 py-2 text-xs focus:outline-none focus:border-[#A81820]"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyCoupon}
+                  className="rounded-xl bg-[#241918] text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+                >
+                  Apply
+                </button>
+              </div>
+              {appliedCoupon && (
+                <p className="text-xs text-emerald-700 font-medium">
+                  Applied {appliedCoupon} (-${discount.toFixed(2)})
+                </p>
+              )}
+
+              <div className="space-y-2 pt-3 border-t border-[#F5EDE2] text-sm">
+                <div className="flex justify-between text-[#6C5B57]">
+                  <span>Subtotal</span>
+                  <span>${subtotal.toFixed(2)}</span>
+                </div>
+                {discount > 0 && (
+                  <div className="flex justify-between text-emerald-700">
+                    <span>Discount</span>
+                    <span>-${discount.toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-[#6C5B57]">
+                  <span>Estimated Tax (8.25%)</span>
+                  <span>${tax.toFixed(2)}</span>
+                </div>
+                {orderType === "DELIVERY" && (
+                  <div className="flex justify-between text-[#6C5B57]">
+                    <span>Delivery Fee</span>
+                    <span>${deliveryFee.toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-base font-bold text-[#241918] pt-2 border-t border-[#F5EDE2]">
+                  <span>Total</span>
+                  <span className="text-[#A81820]">${total.toFixed(2)}</span>
+                </div>
+              </div>
+
+              {error && (
+                <p className="text-xs text-[#A81820] font-medium">{error}</p>
+              )}
+
+              <button
+                type="submit"
+                disabled={placing || items.length === 0}
+                className="w-full rounded-full bg-[#A81820] hover:bg-[#881219] text-white py-3.5 text-sm font-semibold shadow-md transition cursor-pointer disabled:opacity-50"
+              >
+                {placing
+                  ? "Processing Payment..."
+                  : `Pay $${total.toFixed(2)} & Place Order`}
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {/* LIVE ORDER TRACKING SECTION */}
+      <section
+        id="track"
+        className="rounded-3xl bg-white border border-[#E7DAC8] p-6 sm:p-10 shadow-sm"
+      >
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+          <div>
+            <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
+              Real-Time Status
+            </span>
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#241918]">
+              Track Your Order
+            </h2>
+          </div>
+
+          <form onSubmit={handleTrackLookup} className="flex gap-2">
+            <div className="relative">
+              <Search className="w-4 h-4 text-[#6C5B57] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                value={trackQuery}
+                onChange={(e) => setTrackQuery(e.target.value)}
+                placeholder="Order # (e.g. KW1084)"
+                className="rounded-full border border-[#E7DAC8] pl-9 pr-4 py-2 text-sm focus:outline-none focus:border-[#A81820]"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-full bg-[#5E0D16] text-white px-5 py-2 text-xs font-semibold cursor-pointer"
+            >
+              Track
+            </button>
+          </form>
+        </div>
+
+        {trackError && (
+          <p className="text-sm text-[#A81820]">{trackError}</p>
+        )}
+
+        {trackedOrder && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 bg-[#FAF6F0] rounded-2xl p-4 border border-[#E7DAC8] text-sm">
+              <div>
+                <strong className="text-[#241918]">
+                  Order #{trackedOrder.orderNumber}
+                </strong>{" "}
+                <span className="text-[#6C5B57]">
+                  • {trackedOrder.orderType} • ${trackedOrder.total.toFixed(2)}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#A81820]">
+                <Clock className="w-4 h-4" />
+                <span>Status: {trackedOrder.status.replaceAll("_", " ")}</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              {TRACKING_STEPS.map((step, idx) => {
+                const currentIdx = TRACKING_STEPS.findIndex(
+                  (s) => s.key === trackedOrder.status
+                );
+                const done = idx <= (currentIdx === -1 ? 0 : currentIdx);
+                return (
+                  <div
+                    key={step.key}
+                    className={`rounded-xl p-3 border text-center text-xs font-semibold ${
+                      done
+                        ? "bg-[#A81820] border-[#A81820] text-white"
+                        : "bg-[#FAF6F0] border-[#E7DAC8] text-[#6C5B57]"
+                    }`}
+                  >
+                    {step.label}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export default function OrderPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="max-w-7xl mx-auto px-4 py-16 text-center text-sm text-[#6C5B57]">
+          Loading Checkout...
+        </div>
+      }
+    >
+      <OrderContent />
+    </Suspense>
+  );
+}

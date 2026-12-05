@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js
+.next/
+out/
+
+# Env & local runtime data
+.env
+.env.local
+data/kwality-db.json
+
+# OS
+.DS_Store
+Thumbs.db
