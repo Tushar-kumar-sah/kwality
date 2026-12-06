@@ -81,7 +81,6 @@ export function Navbar() {
           >
             <ShoppingCart className="w-4 h-4" />
             <span>Order</span>
-            <span className="hidden sm:inline">Online</span>
             {itemCount > 0 && (
               <span className="ml-0.5 inline-flex items-center justify-center rounded-full bg-[#D8B467] text-[#3D070D] text-[11px] font-bold w-5 h-5">
                 {itemCount}
