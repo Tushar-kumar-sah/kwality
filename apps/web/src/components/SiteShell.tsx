@@ -6,6 +6,7 @@ import { CartProvider } from "@/context/CartContext";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { CartDrawer } from "@/components/CartDrawer";
+import { IndianHeritageBackdrop } from "@/components/IndianHeritageBackdrop";
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -17,10 +18,15 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
 
   return (
     <CartProvider>
-      <Navbar />
-      <main className="flex-1">{children}</main>
-      <Footer />
-      <CartDrawer />
+      <div className="relative min-h-screen flex flex-col">
+        <IndianHeritageBackdrop />
+        <Navbar />
+        <main className="flex-1 relative z-10">{children}</main>
+        <div className="relative z-10">
+          <Footer />
+        </div>
+        <CartDrawer />
+      </div>
     </CartProvider>
   );
 }
