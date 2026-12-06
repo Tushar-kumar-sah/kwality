@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, Users, Calendar, Sparkles } from "lucide-react";
+import { CheckCircle2, Users, Calendar, Sparkles, Phone, MapPin, Volume2, VolumeX } from "lucide-react";
 
 export default function CateringPage() {
   const [form, setForm] = useState({
@@ -16,6 +16,7 @@ export default function CateringPage() {
   });
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [muted, setMuted] = useState(true);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,46 +36,67 @@ export default function CateringPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-12">
-      {/* Header */}
-      <div className="rounded-3xl bg-[#3D070D] text-white p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
-        <div>
-          <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.2em] text-[#C9A24D] font-semibold">
-            <Sparkles className="w-4 h-4" /> Full-Service Event Catering
-          </span>
-          <h1 className="mt-3 font-serif text-3xl sm:text-5xl font-bold leading-tight">
-            Celebrate With Kwality Catering
-          </h1>
-          <p className="mt-4 text-sm sm:text-base text-[#F5EDE2]/85 leading-relaxed">
-            From grand Punjabi weddings and corporate luncheons to intimate
-            birthday celebrations—enjoy live chaat stations, tandoori platters,
-            and our signature Kwality Kulfi &amp; Ice Cream dessert bar.
-          </p>
+    <div>
+      {/* Full-Width Video Hero */}
+      <section className="relative w-full overflow-hidden bg-[#240508] text-white min-h-[440px] lg:min-h-[520px] flex items-center">
+        <video
+          src="/videos/catering-hero.mp4"
+          autoPlay
+          muted={muted}
+          loop
+          playsInline
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(90deg, rgba(36, 5, 8, 0.90) 0%, rgba(56, 8, 13, 0.72) 34%, rgba(56, 8, 13, 0.28) 52%, rgba(56, 8, 13, 0) 68%)",
+          }}
+        />
+
+        <button
+          type="button"
+          onClick={() => setMuted(!muted)}
+          aria-label={muted ? "Unmute Catering Video" : "Mute Catering Video"}
+          className="absolute bottom-5 right-5 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/55 hover:bg-black/75 border border-white/20 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-xs transition cursor-pointer"
+        >
+          {muted ? (
+            <>
+              <VolumeX className="w-3.5 h-3.5 text-[#C9A24D]" />
+              <span>Unmute</span>
+            </>
+          ) : (
+            <>
+              <Volume2 className="w-3.5 h-3.5 text-[#C9A24D]" />
+              <span>Sound On</span>
+            </>
+          )}
+        </button>
+
+        <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 py-14">
+          <div className="max-w-lg">
+            <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.2em] text-[#C9A24D] font-semibold">
+              <Sparkles className="w-4 h-4" /> Full-Service Event Catering
+            </span>
+            <h1 className="mt-3 font-serif text-4xl sm:text-5xl font-bold leading-tight">
+              Celebrate With Kwality Catering
+            </h1>
+            <p className="mt-4 text-sm sm:text-base text-[#F5EDE2]/90 leading-relaxed">
+              From grand Punjabi weddings and corporate luncheons to intimate
+              birthday celebrations—enjoy live chaat stations, tandoori
+              platters, and our signature Kwality Kulfi &amp; Ice Cream dessert
+              bar.
+            </p>
+          </div>
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          {[
-            { title: "Weddings", desc: "Grand buffets & live chaat counters" },
-            { title: "Corporate Events", desc: "Individually boxed or executive trays" },
-            { title: "Birthdays", desc: "Custom spice levels & ice cream bars" },
-            { title: "Family Gatherings", desc: "Half & full party trays ready for pickup" },
-          ].map((pkg) => (
-            <div
-              key={pkg.title}
-              className="rounded-2xl bg-white/10 border border-white/15 p-4"
-            >
-              <h3 className="font-serif text-lg font-bold text-[#C9A24D]">
-                {pkg.title}
-              </h3>
-              <p className="mt-1 text-xs text-[#F5EDE2]/80">{pkg.desc}</p>
-            </div>
-          ))}
-        </div>
-      </div>
+      </section>
 
       {/* Form + Highlights */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
-        <div className="lg:col-span-2 space-y-6">
-          <div className="rounded-2xl bg-white border border-[#E7DAC8] p-6 shadow-xs">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-stretch">
+        <div className="lg:col-span-2 flex flex-col gap-6">
+          <div className="rounded-2xl bg-white border border-[#E7DAC8] p-6 shadow-xs flex-1">
             <h2 className="font-serif text-2xl font-bold text-[#241918]">
               Popular Catering Menus
             </h2>
@@ -101,6 +123,37 @@ export default function CateringPage() {
                 Jamun, and Royal Kulfi Falooda.
               </li>
             </ul>
+          </div>
+
+          <div className="rounded-2xl bg-[#F5EDE2] border border-[#E7DAC8] p-6 shadow-xs space-y-3">
+            <span className="text-[11px] uppercase tracking-[0.18em] font-bold text-[#A81820]">
+              Direct Catering Desk
+            </span>
+            <h3 className="text-lg font-bold text-[#241918]">
+              Speak With Our Event Coordinator
+            </h3>
+            <p className="text-xs text-[#6C5B57] leading-relaxed">
+              Full chafing-dish setup, serving staff, and custom spice levels
+              available across Bakersfield &amp; Kern County.
+            </p>
+            <div className="pt-2 space-y-2 text-xs text-[#241918]">
+              <div className="flex items-center gap-2">
+                <Phone className="w-3.5 h-3.5 text-[#A81820]" />
+                <span>
+                  California Ave: <strong>+1 661-447-4088</strong>
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Phone className="w-3.5 h-3.5 text-[#A81820]" />
+                <span>
+                  Panama Lane: <strong>+1 661-501-1317</strong>
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <MapPin className="w-3.5 h-3.5 text-[#A81820]" />
+                <span>Serving 25 to 500+ guests</span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -267,6 +320,7 @@ export default function CateringPage() {
               </button>
             </form>
           )}
+        </div>
         </div>
       </div>
     </div>

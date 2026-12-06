@@ -10,11 +10,12 @@ import {
   Phone,
   Clock,
   Star,
-  Play,
   ExternalLink,
 } from "lucide-react";
 import { INITIAL_DB } from "@kwality/shared";
 import { DishCard } from "@/components/DishCard";
+import { HeroVideo } from "@/components/HeroVideo";
+import { KitchenStoryVideo } from "@/components/KitchenStoryVideo";
 
 export default function HomePage() {
   const popularDishes = INITIAL_DB.menuItems.filter((m) => m.popular).slice(0, 6);
@@ -23,26 +24,22 @@ export default function HomePage() {
   return (
     <div>
       {/* 1. HERO SECTION */}
-      <section className="relative overflow-hidden bg-[#18100C] text-white min-h-[480px] lg:min-h-[560px] flex items-center">
+      <section className="relative overflow-hidden bg-[#240508] text-white min-h-[480px] lg:min-h-[560px] flex items-center">
         <div className="absolute inset-0">
-          <img
-            src="/images/hero-feast.jpg"
-            alt="Authentic Indian Cuisine & Premium Ice Creams"
-            className="w-full h-full object-cover object-right"
-          />
-          {/* Dark warm espresso vignette on left for crisp text, clear food on right */}
+          <HeroVideo />
+          {/* Reddish-burgundy left fade, completely clear on right */}
           <div
-            className="absolute inset-0 hidden md:block"
+            className="pointer-events-none absolute inset-0 hidden md:block"
             style={{
               background:
-                "linear-gradient(90deg, rgba(18, 12, 9, 0.90) 0%, rgba(22, 15, 11, 0.78) 32%, rgba(22, 15, 11, 0.42) 48%, rgba(22, 15, 11, 0.10) 62%, rgba(22, 15, 11, 0) 75%)",
+                "linear-gradient(90deg, rgba(36, 5, 8, 0.90) 0%, rgba(56, 8, 13, 0.72) 34%, rgba(56, 8, 13, 0.28) 52%, rgba(56, 8, 13, 0) 68%)",
             }}
           />
           <div
-            className="absolute inset-0 md:hidden"
+            className="pointer-events-none absolute inset-0 md:hidden"
             style={{
               background:
-                "linear-gradient(180deg, rgba(18, 12, 9, 0.88) 0%, rgba(22, 15, 11, 0.72) 60%, rgba(22, 15, 11, 0.40) 100%)",
+                "linear-gradient(180deg, rgba(36, 5, 8, 0.88) 0%, rgba(56, 8, 13, 0.68) 60%, rgba(56, 8, 13, 0.30) 100%)",
             }}
           />
         </div>
@@ -371,22 +368,7 @@ export default function HomePage() {
               Alphonso Mango ice creams daily.
             </p>
           </div>
-          <div className="mt-6 relative rounded-xl overflow-hidden h-56 bg-[#241918] group">
-            <img
-              src="/images/biryani.jpg"
-              alt="Kwality Kitchen Showcase"
-              className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition duration-500"
-            />
-            <div className="absolute inset-0 flex items-center justify-center bg-black/25">
-              <Link
-                href="/about"
-                className="inline-flex items-center gap-2 rounded-full bg-white/95 text-[#A81820] px-5 py-2.5 text-xs font-bold shadow-lg hover:scale-105 transition"
-              >
-                <Play className="w-4 h-4 fill-[#A81820]" />
-                <span>Watch Kitchen Story</span>
-              </Link>
-            </div>
-          </div>
+          <KitchenStoryVideo />
         </div>
 
         <div className="rounded-2xl bg-[#F5EDE2] border border-[#E7DAC8] p-6 sm:p-8 shadow-sm flex flex-col justify-between">

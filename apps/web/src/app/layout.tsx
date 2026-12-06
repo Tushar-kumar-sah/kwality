@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
-import { Inter, Playfair_Display } from "next/font/google";
+import { Manrope, DM_Serif_Display } from "next/font/google";
 import "./globals.css";
 import { SiteShell } from "@/components/SiteShell";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const playfair = Playfair_Display({
+const manrope = Manrope({
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-inter",
+});
+const dmSerif = DM_Serif_Display({
+  subsets: ["latin"],
+  weight: ["400"],
   variable: "--font-playfair",
 });
 
@@ -21,7 +26,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${playfair.variable}`}>
+    <html lang="en" className={`${manrope.variable} ${dmSerif.variable}`}>
       <body className="min-h-screen flex flex-col antialiased">
         <SiteShell>{children}</SiteShell>
       </body>

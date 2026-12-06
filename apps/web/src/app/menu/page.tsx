@@ -2,7 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Search, Leaf, Flame } from "lucide-react";
+import { Search, Leaf, Flame, Volume2, VolumeX } from "lucide-react";
 import { MENU_CATEGORIES, INITIAL_DB, type MenuItem } from "@kwality/shared";
 import { DishCard } from "@/components/DishCard";
 import { useCart } from "@/context/CartContext";
@@ -16,6 +16,7 @@ function MenuContent() {
   const [category, setCategory] = useState<string>(initialCat);
   const [search, setSearch] = useState("");
   const [dietFilter, setDietFilter] = useState<"ALL" | "VEG" | "NON_VEG">("ALL");
+  const [muted, setMuted] = useState(true);
 
   useEffect(() => {
     fetch("/api/menu")
@@ -43,24 +44,47 @@ function MenuContent() {
 
   return (
     <div>
-      {/* Full-bleed Our Menu Banner */}
-      <section className="relative overflow-hidden bg-[#221010] text-white min-h-[210px] sm:min-h-[240px] flex items-center">
+      {/* Full-bleed Our Menu Video Banner */}
+      <section className="relative overflow-hidden bg-[#240508] text-white min-h-[260px] sm:min-h-[320px] flex items-center">
         <div className="absolute inset-0">
-          <img
-            src="/images/biryani.jpg"
-            alt="Kwality Indian Cuisine"
-            className="w-full h-full object-cover object-right"
+          <video
+            src="/videos/chef-hero.mp4"
+            poster="/images/biryani.jpg"
+            autoPlay
+            muted={muted}
+            loop
+            playsInline
+            className="w-full h-full object-cover"
           />
           <div
-            className="absolute inset-0"
+            className="pointer-events-none absolute inset-0"
             style={{
               background:
-                "linear-gradient(90deg, rgba(24, 14, 12, 0.94) 0%, rgba(58, 12, 16, 0.88) 38%, rgba(74, 14, 20, 0.72) 55%, rgba(74, 14, 20, 0.18) 76%, rgba(74, 14, 20, 0) 90%)",
+                "linear-gradient(90deg, rgba(36, 5, 8, 0.90) 0%, rgba(56, 8, 13, 0.72) 34%, rgba(56, 8, 13, 0.28) 52%, rgba(56, 8, 13, 0) 68%)",
             }}
           />
         </div>
 
-        <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 py-12">
+        <button
+          type="button"
+          onClick={() => setMuted(!muted)}
+          aria-label={muted ? "Unmute Menu Video" : "Mute Menu Video"}
+          className="absolute bottom-4 right-5 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/55 hover:bg-black/75 border border-white/20 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-xs transition cursor-pointer"
+        >
+          {muted ? (
+            <>
+              <VolumeX className="w-3.5 h-3.5 text-[#C9A24D]" />
+              <span>Unmute</span>
+            </>
+          ) : (
+            <>
+              <Volume2 className="w-3.5 h-3.5 text-[#C9A24D]" />
+              <span>Sound On</span>
+            </>
+          )}
+        </button>
+
+        <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 py-12">
           <h1 className="font-serif text-4xl sm:text-5xl font-bold tracking-tight">
             Our Menu
           </h1>
