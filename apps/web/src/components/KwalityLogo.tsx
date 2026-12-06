@@ -7,35 +7,28 @@ export function KwalityLogo({
   variant?: "light" | "dark";
   size?: "sm" | "md" | "lg";
 }) {
-  const scale = size === "sm" ? "scale-90" : size === "lg" ? "scale-110" : "";
-  const titleColor = variant === "dark" ? "#FFFFFF" : "#A81820";
-  const pillBg = variant === "dark" ? "#C9A24D" : "#A81820";
-  const pillText = variant === "dark" ? "#3D070D" : "#FFFFFF";
+  const heightClass =
+    size === "sm" ? "h-10 sm:h-11" : size === "lg" ? "h-14" : "h-12";
+
+  if (variant === "dark") {
+    return (
+      <div className="inline-flex items-center rounded-xl bg-white/95 px-3.5 py-2 shadow-sm select-none">
+        <img
+          src="/images/kwality-logo.png"
+          alt="Kwality Ice Cream"
+          className={`${heightClass} w-auto object-contain`}
+        />
+      </div>
+    );
+  }
 
   return (
-    <div className={`inline-flex flex-col items-center select-none ${scale}`}>
-      <span
-        className="font-serif italic font-extrabold tracking-tight leading-none"
-        style={{
-          color: titleColor,
-          fontSize: "1.65rem",
-          textShadow:
-            variant === "light"
-              ? "0 1px 0 rgba(255,255,255,0.8)"
-              : "0 1px 2px rgba(0,0,0,0.3)",
-        }}
-      >
-        Kwality
-      </span>
-      <span
-        className="mt-0.5 inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-[11px] font-bold tracking-wider uppercase shadow-sm"
-        style={{ backgroundColor: pillBg, color: pillText }}
-      >
-        <span className="text-[10px]" aria-hidden="true">
-          🍦
-        </span>
-        Ice Cream
-      </span>
+    <div className="inline-flex items-center select-none">
+      <img
+        src="/images/kwality-logo.png"
+        alt="Kwality Ice Cream"
+        className={`${heightClass} w-auto object-contain`}
+      />
     </div>
   );
 }
