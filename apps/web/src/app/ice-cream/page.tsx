@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Sparkles, ArrowRight } from "lucide-react";
 import { INITIAL_DB } from "@kwality/shared";
 import { DishCard } from "@/components/DishCard";
+import { ScrollReveal } from "@/components/ScrollReveal";
 
 export default function IceCreamPage() {
   const dessertItems = INITIAL_DB.menuItems.filter(
@@ -51,27 +52,30 @@ export default function IceCreamPage() {
           { title: "Traditional Kulfi", desc: "Saffron Malai Stick & Clay Matka Kulfi" },
           { title: "Royal Falooda", desc: "Chilled rose milk, basil seeds & kulfi" },
           { title: "Warm Sundaes", desc: "Gulab Jamun & Gajar Halwa à la mode" },
-        ].map((c) => (
-          <div
-            key={c.title}
-            className="rounded-2xl bg-white border border-[#E7DAC8] p-5 shadow-xs"
-          >
-            <h3 className="font-serif text-lg font-bold text-[#A81820]">
-              {c.title}
-            </h3>
-            <p className="mt-1 text-xs text-[#6C5B57]">{c.desc}</p>
-          </div>
+        ].map((c, idx) => (
+          <ScrollReveal key={c.title} delayMs={idx * 80}>
+            <div className="h-full rounded-2xl bg-white border border-[#E7DAC8] p-5 shadow-xs">
+              <h3 className="font-serif text-lg font-bold text-[#A81820]">
+                {c.title}
+              </h3>
+              <p className="mt-1 text-xs text-[#6C5B57]">{c.desc}</p>
+            </div>
+          </ScrollReveal>
         ))}
       </div>
 
       {/* Product Grid */}
       <div>
-        <h2 className="font-serif text-3xl font-bold text-[#241918] mb-6">
-          Ice Creams &amp; Dessert Specials
-        </h2>
+        <ScrollReveal>
+          <h2 className="font-serif text-3xl font-bold text-[#241918] mb-6">
+            Ice Creams &amp; Dessert Specials
+          </h2>
+        </ScrollReveal>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {dessertItems.map((item) => (
-            <DishCard key={item.id} item={item} />
+          {dessertItems.map((item, idx) => (
+            <ScrollReveal key={item.id} delayMs={(idx % 3) * 80}>
+              <DishCard item={item} />
+            </ScrollReveal>
           ))}
         </div>
       </div>

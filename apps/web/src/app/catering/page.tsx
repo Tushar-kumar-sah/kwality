@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { CheckCircle2, Users, Calendar, Sparkles, Phone, MapPin, Volume2, VolumeX } from "lucide-react";
+import { ScrollReveal } from "@/components/ScrollReveal";
 
 export default function CateringPage() {
   const [form, setForm] = useState({
@@ -93,7 +94,8 @@ export default function CateringPage() {
       </section>
 
       {/* Form + Highlights */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
+      <ScrollReveal>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-stretch">
         <div className="lg:col-span-2 flex flex-col gap-6">
           <div className="rounded-2xl bg-white border border-[#E7DAC8] p-6 shadow-xs flex-1">
@@ -323,6 +325,7 @@ export default function CateringPage() {
         </div>
         </div>
       </div>
+      </ScrollReveal>
     </div>
   );
 }

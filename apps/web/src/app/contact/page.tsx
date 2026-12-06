@@ -2,24 +2,28 @@
 
 import React, { useState } from "react";
 import { Phone, Mail, MapPin, CheckCircle2 } from "lucide-react";
+import { ScrollReveal } from "@/components/ScrollReveal";
 
 export default function ContactPage() {
   const [sent, setSent] = useState(false);
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-start">
-        <div className="space-y-6">
-          <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
-            We&apos;d Love To Hear From You
-          </span>
-          <h1 className="font-serif text-4xl font-bold text-[#241918]">
-            Contact Us
-          </h1>
-          <p className="text-sm text-[#6C5B57] leading-relaxed">
-            Reach out for reservations, catering enquiries, feedback, or order
-            assistance at either of our Bakersfield locations.
-          </p>
+      <ScrollReveal>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
+        <div className="rounded-3xl bg-white/95 border border-[#E7DAC8] p-6 sm:p-8 shadow-sm space-y-6 flex flex-col justify-center">
+          <div>
+            <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
+              We&apos;d Love To Hear From You
+            </span>
+            <h1 className="mt-2 font-serif text-4xl font-bold text-[#241918]">
+              Contact Us
+            </h1>
+            <p className="mt-3 text-sm text-[#6C5B57] leading-relaxed">
+              Reach out for reservations, catering enquiries, feedback, or order
+              assistance at either of our Bakersfield locations.
+            </p>
+          </div>
 
           <div className="space-y-4 text-sm">
             <div className="flex items-start gap-3">
@@ -105,6 +109,7 @@ export default function ContactPage() {
           )}
         </div>
       </div>
+      </ScrollReveal>
     </div>
   );
 }

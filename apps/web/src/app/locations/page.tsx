@@ -3,6 +3,7 @@ import Link from "next/link";
 import { MapPin, Phone, Clock, ExternalLink, Truck, ShoppingBag } from "lucide-react";
 import { INITIAL_DB } from "@kwality/shared";
 import { LocationsHero } from "@/components/LocationsHero";
+import { ScrollReveal } from "@/components/ScrollReveal";
 
 export default function LocationsPage() {
   return (
@@ -11,11 +12,9 @@ export default function LocationsPage() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {INITIAL_DB.branches.map((branch) => (
-            <div
-              key={branch.id}
-              className="rounded-3xl bg-white border border-[#E7DAC8] shadow-md overflow-hidden flex flex-col"
-            >
+          {INITIAL_DB.branches.map((branch, idx) => (
+            <ScrollReveal key={branch.id} delayMs={idx * 120}>
+              <div className="h-full rounded-3xl bg-white border border-[#E7DAC8] shadow-md overflow-hidden flex flex-col">
               <div className="h-60 relative overflow-hidden">
                 <img
                   src={branch.image}
@@ -119,7 +118,8 @@ export default function LocationsPage() {
                   </div>
                 </div>
               </div>
-            </div>
+              </div>
+            </ScrollReveal>
           ))}
         </div>
       </div>

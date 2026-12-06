@@ -16,6 +16,7 @@ import { INITIAL_DB } from "@kwality/shared";
 import { DishCard } from "@/components/DishCard";
 import { HeroVideo } from "@/components/HeroVideo";
 import { KitchenStoryVideo } from "@/components/KitchenStoryVideo";
+import { ScrollReveal } from "@/components/ScrollReveal";
 
 export default function HomePage() {
   const popularDishes = INITIAL_DB.menuItems.filter((m) => m.popular).slice(0, 6);
@@ -78,7 +79,7 @@ export default function HomePage() {
       </section>
 
       {/* 2. FULL-WIDTH 4-PILLAR SERVICE BAR */}
-      <section className="w-full bg-[#FDFBF7] border-b border-[#EDE4D8]">
+      <section className="w-full bg-[#FDFBF7]/80 backdrop-blur-xs border-b border-[#EDE4D8]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-0 md:divide-x md:divide-[#EADFD2]">
             {[
@@ -121,7 +122,7 @@ export default function HomePage() {
       </section>
 
       {/* 3. OUR SPECIALTIES + CURVED DELIVERY BANNER */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-[#FAF5EC] via-[#F7EFE3] to-[#F3E8D8]">
+      <section className="relative overflow-hidden bg-transparent">
         {/* Subtle decorative architectural silhouette background */}
         <svg
           viewBox="0 0 1440 260"
@@ -137,17 +138,19 @@ export default function HomePage() {
         </svg>
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-12 pb-14">
-          <div className="text-center max-w-2xl mx-auto mb-9">
-            <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#6B0F1A]">
-              Our Specialties
-            </h2>
-            {/* Ornamental champagne-gold diamond divider */}
-            <div className="mt-2.5 flex items-center justify-center gap-3">
-              <span className="h-[1.5px] w-16 bg-gradient-to-r from-transparent to-[#C9A24D]" />
-              <span className="w-2.5 h-2.5 rotate-45 bg-[#6B0F1A] ring-2 ring-[#C9A24D]/50" />
-              <span className="h-[1.5px] w-16 bg-gradient-to-l from-transparent to-[#C9A24D]" />
+          <ScrollReveal>
+            <div className="text-center max-w-2xl mx-auto mb-9">
+              <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#6B0F1A]">
+                Our Specialties
+              </h2>
+              {/* Ornamental champagne-gold diamond divider */}
+              <div className="mt-2.5 flex items-center justify-center gap-3">
+                <span className="h-[1.5px] w-16 bg-gradient-to-r from-transparent to-[#C9A24D]" />
+                <span className="w-2.5 h-2.5 rotate-45 bg-[#6B0F1A] ring-2 ring-[#C9A24D]/50" />
+                <span className="h-[1.5px] w-16 bg-gradient-to-l from-transparent to-[#C9A24D]" />
+              </div>
             </div>
-          </div>
+          </ScrollReveal>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {[
@@ -175,33 +178,34 @@ export default function HomePage() {
                 img: "/images/masala-dosa.jpg",
                 href: "/menu?category=South+Indian",
               },
-            ].map((cat) => (
-              <Link
-                key={cat.title}
-                href={cat.href}
-                className="group rounded-2xl bg-white border border-[#E7DAC8] overflow-hidden shadow-sm hover:shadow-xl transition-all p-2.5"
-              >
-                <div className="h-40 rounded-xl overflow-hidden">
-                  <img
-                    src={cat.img}
-                    alt={cat.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                </div>
-                <div className="pt-3 pb-1 px-1.5 flex items-center justify-between gap-2">
-                  <div>
-                    <h3 className="font-serif text-base font-bold text-[#241918]">
-                      {cat.title}
-                    </h3>
-                    <p className="text-[11px] text-[#6C5B57] mt-0.5">
-                      {cat.subtitle}
-                    </p>
+            ].map((cat, idx) => (
+              <ScrollReveal key={cat.title} delayMs={idx * 90}>
+                <Link
+                  href={cat.href}
+                  className="block group rounded-2xl bg-white border border-[#E7DAC8] overflow-hidden shadow-sm hover:shadow-xl transition-all p-2.5"
+                >
+                  <div className="h-40 rounded-xl overflow-hidden">
+                    <img
+                      src={cat.img}
+                      alt={cat.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
                   </div>
-                  <span className="w-7 h-7 rounded-full bg-[#7A1219] group-hover:bg-[#A81820] text-white flex items-center justify-center shrink-0 group-hover:translate-x-0.5 transition">
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-              </Link>
+                  <div className="pt-3 pb-1 px-1.5 flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-serif text-base font-bold text-[#241918]">
+                        {cat.title}
+                      </h3>
+                      <p className="text-[11px] text-[#6C5B57] mt-0.5">
+                        {cat.subtitle}
+                      </p>
+                    </div>
+                    <span className="w-7 h-7 rounded-full bg-[#7A1219] group-hover:bg-[#A81820] text-white flex items-center justify-center shrink-0 group-hover:translate-x-0.5 transition">
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                </Link>
+              </ScrollReveal>
             ))}
           </div>
         </div>
@@ -282,29 +286,33 @@ export default function HomePage() {
       </section>
 
       {/* 4. POPULAR & SIGNATURE DISHES */}
-      <section className="bg-[#F5EDE2]/60 border-y border-[#E7DAC8] py-16">
+      <section className="bg-[#F5EDE2]/25 border-y border-[#E7DAC8] py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
-            <div>
-              <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
-                Guest Favorites
-              </span>
-              <h2 className="mt-1 font-serif text-3xl sm:text-4xl font-bold text-[#241918]">
-                Popular &amp; Signature Dishes
-              </h2>
+          <ScrollReveal>
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
+              <div>
+                <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
+                  Guest Favorites
+                </span>
+                <h2 className="mt-1 font-serif text-3xl sm:text-4xl font-bold text-[#241918]">
+                  Popular &amp; Signature Dishes
+                </h2>
+              </div>
+              <Link
+                href="/menu"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#A81820] hover:underline"
+              >
+                <span>Explore Full Menu</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
             </div>
-            <Link
-              href="/menu"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#A81820] hover:underline"
-            >
-              <span>Explore Full Menu</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
+          </ScrollReveal>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {popularDishes.map((dish) => (
-              <DishCard key={dish.id} item={dish} />
+            {popularDishes.map((dish, idx) => (
+              <ScrollReveal key={dish.id} delayMs={(idx % 3) * 90}>
+                <DishCard item={dish} />
+              </ScrollReveal>
             ))}
           </div>
         </div>
@@ -312,173 +320,180 @@ export default function HomePage() {
 
       {/* 5. TODAY'S SPECIALS & PROMOTIONS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16">
-        <div className="rounded-3xl bg-gradient-to-br from-[#5E0D16] to-[#3D070D] text-white p-8 sm:p-12 shadow-xl relative overflow-hidden">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-            <div className="max-w-xl">
-              <span className="inline-block rounded-full bg-[#C9A24D] text-[#3D070D] px-3 py-1 text-xs font-bold uppercase tracking-wider">
-                Today&apos;s Promo • Code: KWALITY10
-              </span>
-              <h2 className="mt-4 font-serif text-3xl sm:text-4xl font-bold">
-                10% Off Online Orders Over $25
-              </h2>
-              <p className="mt-3 text-[#F5EDE2]/85 text-sm sm:text-base leading-relaxed">
-                Pair our chef&apos;s signature Butter Chicken or Hyderabadi Dum
-                Biryani with a Royal Kulfi Falooda. Available for pickup and
-                delivery at both Bakersfield locations.
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                {specials.slice(0, 3).map((s) => (
-                  <Link
-                    key={s.id}
-                    href={`/menu/${s.id}`}
-                    className="rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-4 py-2 text-xs font-medium transition"
-                  >
-                    {s.name} — ${s.price.toFixed(2)}
-                  </Link>
-                ))}
+        <ScrollReveal>
+          <div className="rounded-3xl bg-gradient-to-br from-[#5E0D16] to-[#3D070D] text-white p-8 sm:p-12 shadow-xl relative overflow-hidden">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+              <div className="max-w-xl">
+                <span className="inline-block rounded-full bg-[#C9A24D] text-[#3D070D] px-3 py-1 text-xs font-bold uppercase tracking-wider">
+                  Today&apos;s Promo • Code: KWALITY10
+                </span>
+                <h2 className="mt-4 font-serif text-3xl sm:text-4xl font-bold">
+                  10% Off Online Orders Over $25
+                </h2>
+                <p className="mt-3 text-[#F5EDE2]/85 text-sm sm:text-base leading-relaxed">
+                  Pair our chef&apos;s signature Butter Chicken or Hyderabadi Dum
+                  Biryani with a Royal Kulfi Falooda. Available for pickup and
+                  delivery at both Bakersfield locations.
+                </p>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  {specials.slice(0, 3).map((s) => (
+                    <Link
+                      key={s.id}
+                      href={`/menu/${s.id}`}
+                      className="rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-4 py-2 text-xs font-medium transition"
+                    >
+                      {s.name} — ${s.price.toFixed(2)}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+              <div className="shrink-0">
+                <Link
+                  href="/order"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#C9A24D] hover:bg-[#d8b35e] text-[#3D070D] px-8 py-4 text-sm font-bold shadow-lg transition"
+                >
+                  <span>Claim Offer &amp; Order Now</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
               </div>
             </div>
-
-            <div className="shrink-0">
-              <Link
-                href="/order"
-                className="inline-flex items-center gap-2 rounded-full bg-[#C9A24D] hover:bg-[#d8b35e] text-[#3D070D] px-8 py-4 text-sm font-bold shadow-lg transition"
-              >
-                <span>Claim Offer &amp; Order Now</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
           </div>
-        </div>
+        </ScrollReveal>
       </section>
 
       {/* 6. CHEF & KITCHEN STORY + CATERING PROMO */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-16 grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="rounded-2xl bg-white border border-[#E7DAC8] p-6 sm:p-8 shadow-sm flex flex-col justify-between">
-          <div>
-            <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
-              Behind The Flames
-            </span>
-            <h3 className="mt-2 font-serif text-2xl sm:text-3xl font-bold text-[#241918]">
-              From Our Tandoor &amp; Creamery
-            </h3>
-            <p className="mt-3 text-sm text-[#6C5B57] leading-relaxed">
-              Watch our chefs hand-roast whole spices, pull blistered naan from
-              the clay tandoor, and churn small-batch Rose Pistachio &amp;
-              Alphonso Mango ice creams daily.
-            </p>
+        <ScrollReveal direction="left">
+          <div className="h-full rounded-2xl bg-white border border-[#E7DAC8] p-6 sm:p-8 shadow-sm flex flex-col justify-between">
+            <div>
+              <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
+                Behind The Flames
+              </span>
+              <h3 className="mt-2 font-serif text-2xl sm:text-3xl font-bold text-[#241918]">
+                From Our Tandoor &amp; Creamery
+              </h3>
+              <p className="mt-3 text-sm text-[#6C5B57] leading-relaxed">
+                Watch our chefs hand-roast whole spices, pull blistered naan
+                from the clay tandoor, and churn small-batch Rose Pistachio &amp;
+                Alphonso Mango ice creams daily.
+              </p>
+            </div>
+            <KitchenStoryVideo />
           </div>
-          <KitchenStoryVideo />
-        </div>
+        </ScrollReveal>
 
-        <div className="rounded-2xl bg-[#F5EDE2] border border-[#E7DAC8] p-6 sm:p-8 shadow-sm flex flex-col justify-between">
-          <div>
-            <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
-              Events &amp; Celebrations
-            </span>
-            <h3 className="mt-2 font-serif text-2xl sm:text-3xl font-bold text-[#241918]">
-              Catering for Weddings, Corporate &amp; Family Events
-            </h3>
-            <p className="mt-3 text-sm text-[#6C5B57] leading-relaxed">
-              Custom Indian banquet menus, live chaat counters, and artisanal
-              kulfi &amp; ice cream bars tailored for 25 to 500+ guests across
-              Kern County.
-            </p>
+        <ScrollReveal direction="right" delayMs={100}>
+          <div className="h-full rounded-2xl bg-[#F5EDE2] border border-[#E7DAC8] p-6 sm:p-8 shadow-sm flex flex-col justify-between">
+            <div>
+              <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
+                Events &amp; Celebrations
+              </span>
+              <h3 className="mt-2 font-serif text-2xl sm:text-3xl font-bold text-[#241918]">
+                Catering for Weddings, Corporate &amp; Family Events
+              </h3>
+              <p className="mt-3 text-sm text-[#6C5B57] leading-relaxed">
+                Custom Indian banquet menus, live chaat counters, and artisanal
+                kulfi &amp; ice cream bars tailored for 25 to 500+ guests across
+                Kern County.
+              </p>
+            </div>
+            <div className="mt-6 grid grid-cols-2 gap-3 text-xs font-semibold text-[#241918]">
+              {["Weddings & Receptions", "Corporate Luncheons", "Birthday Parties", "Family Gatherings"].map(
+                (ev) => (
+                  <div
+                    key={ev}
+                    className="rounded-xl bg-white/90 border border-[#E7DAC8] px-3.5 py-2.5"
+                  >
+                    {ev}
+                  </div>
+                )
+              )}
+            </div>
+            <div className="mt-6">
+              <Link
+                href="/catering"
+                className="inline-flex items-center gap-2 rounded-full bg-[#A81820] hover:bg-[#881219] text-white px-6 py-3 text-sm font-semibold transition"
+              >
+                <span>Request Catering Quote</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
           </div>
-          <div className="mt-6 grid grid-cols-2 gap-3 text-xs font-semibold text-[#241918]">
-            {["Weddings & Receptions", "Corporate Luncheons", "Birthday Parties", "Family Gatherings"].map(
-              (ev) => (
-                <div
-                  key={ev}
-                  className="rounded-xl bg-white/90 border border-[#E7DAC8] px-3.5 py-2.5"
-                >
-                  {ev}
-                </div>
-              )
-            )}
-          </div>
-          <div className="mt-6">
-            <Link
-              href="/catering"
-              className="inline-flex items-center gap-2 rounded-full bg-[#A81820] hover:bg-[#881219] text-white px-6 py-3 text-sm font-semibold transition"
-            >
-              <span>Request Catering Quote</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
+        </ScrollReveal>
       </section>
 
       {/* 7. BOTH BAKERSFIELD LOCATIONS */}
-      <section className="bg-[#F5EDE2]/60 border-y border-[#E7DAC8] py-16">
+      <section className="bg-[#F5EDE2]/25 border-y border-[#E7DAC8] py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="text-center max-w-2xl mx-auto mb-10">
-            <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
-              Visit Us in Bakersfield, CA
-            </span>
-            <h2 className="mt-2 font-serif text-3xl sm:text-4xl font-bold text-[#241918]">
-              Our Two Locations
-            </h2>
-          </div>
+          <ScrollReveal>
+            <div className="text-center max-w-2xl mx-auto mb-10">
+              <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
+                Visit Us in Bakersfield, CA
+              </span>
+              <h2 className="mt-2 font-serif text-3xl sm:text-4xl font-bold text-[#241918]">
+                Our Two Locations
+              </h2>
+            </div>
+          </ScrollReveal>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {INITIAL_DB.branches.map((branch) => (
-              <div
-                key={branch.id}
-                className="rounded-2xl bg-white border border-[#E7DAC8] shadow-sm overflow-hidden flex flex-col"
-              >
-                <div className="h-48 overflow-hidden relative">
-                  <img
-                    src={branch.image}
-                    alt={branch.name}
-                    className="w-full h-full object-cover"
-                  />
-                  <span className="absolute bottom-3 left-3 rounded-full bg-[#3D070D]/90 text-white px-3.5 py-1 text-xs font-semibold">
-                    {branch.shortName}
-                  </span>
-                </div>
-                <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
-                  <div className="space-y-2 text-sm text-[#241918]">
-                    <h3 className="font-serif text-xl font-bold">
-                      {branch.name}
-                    </h3>
-                    <p className="flex items-start gap-2 text-[#6C5B57]">
-                      <MapPin className="w-4 h-4 text-[#A81820] shrink-0 mt-0.5" />
-                      <span>
-                        {branch.address}, {branch.cityStateZip}
-                      </span>
-                    </p>
-                    <p className="flex items-center gap-2 text-[#6C5B57]">
-                      <Phone className="w-4 h-4 text-[#A81820] shrink-0" />
-                      <a href={`tel:${branch.phone}`} className="hover:text-[#A81820]">
-                        {branch.phone}
-                      </a>
-                    </p>
-                    <p className="flex items-center gap-2 text-[#6C5B57]">
-                      <Clock className="w-4 h-4 text-[#A81820] shrink-0" />
-                      <span>{branch.hours}</span>
-                    </p>
+            {INITIAL_DB.branches.map((branch, idx) => (
+              <ScrollReveal key={branch.id} delayMs={idx * 120}>
+                <div className="h-full rounded-2xl bg-white border border-[#E7DAC8] shadow-sm overflow-hidden flex flex-col">
+                  <div className="h-48 overflow-hidden relative">
+                    <img
+                      src={branch.image}
+                      alt={branch.name}
+                      className="w-full h-full object-cover"
+                    />
+                    <span className="absolute bottom-3 left-3 rounded-full bg-[#3D070D]/90 text-white px-3.5 py-1 text-xs font-semibold">
+                      {branch.shortName}
+                    </span>
                   </div>
+                  <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
+                    <div className="space-y-2 text-sm text-[#241918]">
+                      <h3 className="font-serif text-xl font-bold">
+                        {branch.name}
+                      </h3>
+                      <p className="flex items-start gap-2 text-[#6C5B57]">
+                        <MapPin className="w-4 h-4 text-[#A81820] shrink-0 mt-0.5" />
+                        <span>
+                          {branch.address}, {branch.cityStateZip}
+                        </span>
+                      </p>
+                      <p className="flex items-center gap-2 text-[#6C5B57]">
+                        <Phone className="w-4 h-4 text-[#A81820] shrink-0" />
+                        <a href={`tel:${branch.phone}`} className="hover:text-[#A81820]">
+                          {branch.phone}
+                        </a>
+                      </p>
+                      <p className="flex items-center gap-2 text-[#6C5B57]">
+                        <Clock className="w-4 h-4 text-[#A81820] shrink-0" />
+                        <span>{branch.hours}</span>
+                      </p>
+                    </div>
 
-                  <div className="pt-4 border-t border-[#F5EDE2] flex flex-wrap gap-3">
-                    <Link
-                      href={`/order?branch=${branch.id}`}
-                      className="rounded-full bg-[#A81820] hover:bg-[#881219] text-white px-5 py-2 text-xs font-semibold transition"
-                    >
-                      Order From Here
-                    </Link>
-                    <a
-                      href={branch.mapsUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-full border border-[#E7DAC8] hover:border-[#A81820] text-[#241918] px-4 py-2 text-xs font-semibold transition"
-                    >
-                      <span>Get Directions</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
+                    <div className="pt-4 border-t border-[#F5EDE2] flex flex-wrap gap-3">
+                      <Link
+                        href={`/order?branch=${branch.id}`}
+                        className="rounded-full bg-[#A81820] hover:bg-[#881219] text-white px-5 py-2 text-xs font-semibold transition"
+                      >
+                        Order From Here
+                      </Link>
+                      <a
+                        href={branch.mapsUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full border border-[#E7DAC8] hover:border-[#A81820] text-[#241918] px-4 py-2 text-xs font-semibold transition"
+                      >
+                        <span>Get Directions</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </ScrollReveal>
             ))}
           </div>
         </div>
@@ -486,14 +501,16 @@ export default function HomePage() {
 
       {/* 8. CUSTOMER REVIEWS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16">
-        <div className="text-center mb-10">
-          <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
-            Loved By Bakersfield
-          </span>
-          <h2 className="mt-2 font-serif text-3xl font-bold text-[#241918]">
-            Guest Reviews
-          </h2>
-        </div>
+        <ScrollReveal>
+          <div className="text-center mb-10">
+            <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
+              Loved By Bakersfield
+            </span>
+            <h2 className="mt-2 font-serif text-3xl font-bold text-[#241918]">
+              Guest Reviews
+            </h2>
+          </div>
+        </ScrollReveal>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {[
@@ -515,24 +532,23 @@ export default function HomePage() {
               quote:
                 "Kwality catered our 200-guest engagement party—live chaat station and mango ice cream had everyone asking for seconds!",
             },
-          ].map((rev) => (
-            <div
-              key={rev.name}
-              className="rounded-2xl bg-white border border-[#E7DAC8] p-6 shadow-xs"
-            >
-              <div className="flex items-center gap-1 text-[#C9A24D] mb-3">
-                {[...Array(5)].map((_, idx) => (
-                  <Star key={idx} className="w-4 h-4 fill-[#C9A24D]" />
-                ))}
+          ].map((rev, idx) => (
+            <ScrollReveal key={rev.name} delayMs={idx * 100}>
+              <div className="h-full rounded-2xl bg-white border border-[#E7DAC8] p-6 shadow-xs">
+                <div className="flex items-center gap-1 text-[#C9A24D] mb-3">
+                  {[...Array(5)].map((_, sIdx) => (
+                    <Star key={sIdx} className="w-4 h-4 fill-[#C9A24D]" />
+                  ))}
+                </div>
+                <p className="text-sm text-[#241918] leading-relaxed italic">
+                  &ldquo;{rev.quote}&rdquo;
+                </p>
+                <div className="mt-4 pt-3 border-t border-[#F5EDE2] text-xs">
+                  <strong className="text-[#241918]">{rev.name}</strong>
+                  <span className="text-[#6C5B57]"> • {rev.branch}</span>
+                </div>
               </div>
-              <p className="text-sm text-[#241918] leading-relaxed italic">
-                &ldquo;{rev.quote}&rdquo;
-              </p>
-              <div className="mt-4 pt-3 border-t border-[#F5EDE2] text-xs">
-                <strong className="text-[#241918]">{rev.name}</strong>
-                <span className="text-[#6C5B57]"> • {rev.branch}</span>
-              </div>
-            </div>
+            </ScrollReveal>
           ))}
         </div>
       </section>

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Search, Leaf, Flame, Volume2, VolumeX } from "lucide-react";
 import { MENU_CATEGORIES, INITIAL_DB, type MenuItem } from "@kwality/shared";
 import { DishCard } from "@/components/DishCard";
+import { ScrollReveal } from "@/components/ScrollReveal";
 import { useCart } from "@/context/CartContext";
 
 function MenuContent() {
@@ -172,8 +173,10 @@ function MenuContent() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {filtered.map((item) => (
-              <DishCard key={item.id} item={item} />
+            {filtered.map((item, idx) => (
+              <ScrollReveal key={item.id} delayMs={(idx % 4) * 70}>
+                <DishCard item={item} />
+              </ScrollReveal>
             ))}
           </div>
         )}

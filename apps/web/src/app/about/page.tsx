@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { Award, Heart, Sparkles } from "lucide-react";
 import { AboutHero } from "@/components/AboutHero";
+import { ScrollReveal } from "@/components/ScrollReveal";
 
 export default function AboutPage() {
   return (
@@ -26,15 +27,14 @@ export default function AboutPage() {
               title: "Bakersfield Community",
               desc: "Two welcoming dining rooms on California Avenue and Panama Lane.",
             },
-          ].map((v) => (
-            <div
-              key={v.title}
-              className="rounded-2xl bg-white border border-[#E7DAC8] p-6 shadow-xs"
-            >
-              <v.icon className="w-7 h-7 text-[#A81820] mb-3" />
-              <h3 className="text-xl font-bold text-[#241918]">{v.title}</h3>
-              <p className="mt-2 text-sm text-[#6C5B57]">{v.desc}</p>
-            </div>
+          ].map((v, idx) => (
+            <ScrollReveal key={v.title} delayMs={idx * 100}>
+              <div className="h-full rounded-2xl bg-white border border-[#E7DAC8] p-6 shadow-xs">
+                <v.icon className="w-7 h-7 text-[#A81820] mb-3" />
+                <h3 className="text-xl font-bold text-[#241918]">{v.title}</h3>
+                <p className="mt-2 text-sm text-[#6C5B57]">{v.desc}</p>
+              </div>
+            </ScrollReveal>
           ))}
         </div>
 
