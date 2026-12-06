@@ -14,10 +14,12 @@
   --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
 }
 
+html,
 body {
   background-color: #FAF6F0;
   color: #241918;
   font-family: var(--font-sans);
+  overflow-x: clip;
 }
 
 h1, h2, .font-display {

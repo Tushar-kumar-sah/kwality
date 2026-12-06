@@ -31,7 +31,7 @@ export function Navbar() {
     <header className="sticky top-0 z-40 border-b border-[#E7DAC8] bg-[#FDFBF7]/95 backdrop-blur-md">
 
       {/* Main Nav matching reference mockup */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-2 sm:gap-4">
         <Link href="/" className="shrink-0">
           <KwalityLogo variant="light" size="sm" />
         </Link>
@@ -58,11 +58,11 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <Link
             href="/menu"
             aria-label="Search Menu"
-            className="p-2 rounded-full text-[#241918] hover:bg-[#F5EDE2] hover:text-[#A81820] transition"
+            className="hidden sm:inline-flex p-2 rounded-full text-[#241918] hover:bg-[#F5EDE2] hover:text-[#A81820] transition"
           >
             <Search className="w-4 h-4" />
           </Link>
@@ -70,17 +70,18 @@ export function Navbar() {
           <Link
             href="/account"
             aria-label="Customer Account"
-            className="p-2 rounded-full text-[#241918] hover:bg-[#F5EDE2] hover:text-[#A81820] transition"
+            className="hidden sm:inline-flex p-2 rounded-full text-[#241918] hover:bg-[#F5EDE2] hover:text-[#A81820] transition"
           >
             <User className="w-4 h-4" />
           </Link>
 
           <button
             onClick={() => setDrawerOpen(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-b from-[#C51C24] to-[#941118] hover:from-[#D1222A] hover:to-[#A81820] text-white px-4 py-2 text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-gradient-to-b from-[#C51C24] to-[#941118] hover:from-[#D1222A] hover:to-[#A81820] text-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer"
           >
             <ShoppingCart className="w-4 h-4" />
-            <span>Order Online</span>
+            <span>Order</span>
+            <span className="hidden sm:inline">Online</span>
             {itemCount > 0 && (
               <span className="ml-0.5 inline-flex items-center justify-center rounded-full bg-[#D8B467] text-[#3D070D] text-[11px] font-bold w-5 h-5">
                 {itemCount}

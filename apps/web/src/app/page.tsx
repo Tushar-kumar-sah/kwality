@@ -24,7 +24,7 @@ export default function HomePage() {
   return (
     <div>
       {/* 1. HERO SECTION */}
-      <section className="relative overflow-hidden bg-[#240508] text-white min-h-[480px] lg:min-h-[560px] flex items-center">
+      <section className="relative overflow-hidden bg-[#240508] text-white min-h-[420px] sm:min-h-[480px] lg:min-h-[560px] flex items-center">
         <div className="absolute inset-0">
           <HeroVideo />
           {/* Reddish-burgundy left fade, completely clear on right */}
@@ -250,12 +250,12 @@ export default function HomePage() {
                 <span className="h-px w-16 bg-[#D8B467]/70" />
               </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
+              <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5">
                 <a
                   href="https://www.ubereats.com"
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-xl bg-[#1A2024] border border-white/25 px-9 py-3.5 text-lg sm:text-xl font-bold shadow-lg hover:scale-105 transition"
+                  className="rounded-xl bg-[#1A2024] border border-white/25 px-6 sm:px-9 py-3 sm:py-3.5 text-base sm:text-xl font-bold shadow-lg hover:scale-105 transition"
                 >
                   Uber <span className="text-[#06C167]">Eats</span>
                 </a>
@@ -263,7 +263,7 @@ export default function HomePage() {
                   href="https://www.doordash.com"
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl bg-white text-[#FF3008] px-8 py-3.5 text-lg sm:text-xl font-extrabold tracking-tight shadow-lg hover:scale-105 transition"
+                  className="inline-flex items-center gap-2 rounded-xl bg-white text-[#FF3008] px-6 sm:px-8 py-3 sm:py-3.5 text-base sm:text-xl font-extrabold tracking-tight shadow-lg hover:scale-105 transition"
                 >
                   <svg
                     viewBox="0 0 24 14"

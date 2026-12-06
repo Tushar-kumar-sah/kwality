@@ -144,8 +144,8 @@ function MenuContent() {
             </div>
           </div>
 
-          {/* Single-line Category Pills on desktop */}
-          <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5">
+          {/* Single-line Category Pills on xl desktop, wrapping cleanly on mobile/tablet */}
+          <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5">
             {MENU_CATEGORIES.map((cat) => (
               <button
                 key={cat}
