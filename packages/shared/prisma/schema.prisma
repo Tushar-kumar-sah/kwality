@@ -1,0 +1,148 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Branch {
+  id                  String   @id
+  name                String
+  shortName           String
+  address             String
+  cityStateZip        String
+  phone               String
+  hours               String
+  deliveryRadiusMiles Float
+  deliveryFee         Float
+  isOrderingPaused    Boolean  @default(false)
+  mapsUrl             String
+  uberEatsUrl         String
+  doordashUrl         String
+  image               String
+  lat                 Float
+  lng                 Float
+  orders              Order[]
+}
+
+model MenuItem {
+  id                 String   @id
+  name               String
+  description        String
+  price              Float
+  category           String
+  section            String
+  isVegetarian       Boolean  @default(true)
+  supportsSpiceLevel Boolean  @default(false)
+  popular            Boolean  @default(false)
+  special            Boolean  @default(false)
+  image              String
+  variations         Json?
+  addons             Json?
+  availableBranches  String[]
+}
+
+model Order {
+  id              String      @id
+  orderNumber     String      @unique
+  branchId        String
+  branch          Branch      @relation(fields: [branchId], references: [id])
+  customerName    String
+  customerPhone   String
+  customerEmail   String
+  orderType       String
+  deliveryAddress String?
+  scheduledTime   String
+  items           OrderItem[]
+  subtotal        Float
+  tax             Float
+  deliveryFee     Float
+  discount        Float       @default(0)
+  total           Float
+  couponCode      String?
+  paymentStatus   String
+  paymentIntentId String
+  status          String
+  driverId        String?
+  driverName      String?
+  notes           String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model OrderItem {
+  id                  String   @id @default(cuid())
+  orderId             String
+  order               Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId          String
+  name                String
+  quantity            Int
+  unitPrice           Float
+  variation           String?
+  addons              String[]
+  spiceLevel          String?
+  specialInstructions String?
+}
+
+model Driver {
+  id                  String  @id
+  name                String
+  phone               String
+  vehicle             String
+  licensePlate        String
+  status              String
+  verified            Boolean @default(false)
+  activeOrderId       String?
+  completedDeliveries Int     @default(0)
+  rating              Float   @default(5.0)
+  branchId            String
+}
+
+model Customer {
+  id             String   @id
+  name           String
+  email          String   @unique
+  phone          String
+  totalOrders    Int      @default(0)
+  totalSpent     Float    @default(0)
+  savedAddresses String[]
+  joinedAt       String
+}
+
+model Coupon {
+  id           String  @id
+  code         String  @unique
+  description  String
+  discountType String
+  value        Float
+  minOrder     Float
+  active       Boolean @default(true)
+  branchId     String
+  usageCount   Int     @default(0)
+}
+
+model CateringEnquiry {
+  id           String   @id
+  customerName String
+  email        String
+  phone        String
+  eventType    String
+  eventDate    String
+  guestCount   Int
+  branchId     String
+  notes        String
+  status       String   @default("NEW")
+  createdAt    DateTime @default(now())
+}
+
+model StaffMember {
+  id           String  @id
+  name         String
+  email        String  @unique
+  role         String
+  branchAccess String
+  active       Boolean @default(true)
+}

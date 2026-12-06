@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { readDatabase } from "@kwality/shared/store";
+import { getFullDatabaseState } from "@kwality/shared/prisma";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const db = readDatabase();
+  const db = await getFullDatabaseState();
   return NextResponse.json(db);
 }

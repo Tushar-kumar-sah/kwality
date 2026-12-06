@@ -2,11 +2,10 @@
   "name": "kwality-platform",
   "private": true,
   "scripts": {
+    "dev": "pnpm --filter @kwality/web dev",
     "dev:web": "pnpm --filter @kwality/web dev",
-    "dev:admin": "pnpm --filter @kwality/admin dev",
-    "build:web": "pnpm --filter @kwality/web build",
-    "build:admin": "pnpm --filter @kwality/admin build",
-    "build": "pnpm --filter @kwality/web build && pnpm --filter @kwality/admin build"
+    "build": "pnpm --filter @kwality/shared exec prisma generate --schema=prisma/schema.prisma && pnpm --filter @kwality/web build",
+    "start": "pnpm --filter @kwality/web start"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

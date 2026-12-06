@@ -23,7 +23,7 @@ import {
   type OrderStatus,
 } from "@kwality/shared";
 import { KwalityLogo } from "@/components/KwalityLogo";
-import { AdminModules } from "@/components/AdminModules";
+import { AdminModules } from "@/components/admin/AdminModules";
 
 const NAV_ITEMS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },

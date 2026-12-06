@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
-import { readDatabase } from "@kwality/shared/store";
+import { prisma } from "@kwality/shared/prisma";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const db = readDatabase();
-  return NextResponse.json({
-    branches: db.branches,
-    menuItems: db.menuItems,
-    coupons: db.coupons.filter((c) => c.active),
-  });
+  const [branches, menuItems, coupons] = await Promise.all([
+    prisma.branch.findMany(),
+    prisma.menuItem.findMany(),
+    prisma.coupon.findMany({ where: { active: true } }),
+  ]);
+
+  return NextResponse.json({ branches, menuItems, coupons });
 }
