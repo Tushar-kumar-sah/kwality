@@ -1,16 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Heart,
-  Plus,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRight, Check, Heart, Plus, Sparkles } from "lucide-react";
 import type { MenuItem } from "@kwality/shared";
+import { ScrollReveal } from "@/components/ScrollReveal";
 import { useCart } from "@/context/CartContext";
 
 export type EditorialTheme =
@@ -47,14 +41,10 @@ interface ThemeToken {
   eyebrowColor: string;
   divider: string;
   watermarkColor: string;
-  plateRing: string;
-  controlBtn: string;
+  badgeBg: string;
+  cardBg: string;
   ctaBg: string;
   ctaHover: string;
-  cardBg: string;
-  cardActive: string;
-  progressTrack: string;
-  progressFill: string;
   spotlight: string;
 }
 
@@ -66,45 +56,32 @@ export const THEME_STYLES: Record<EditorialTheme, ThemeToken> = {
     textPrimary: "text-[#241918]",
     textMuted: "text-[#6C5B57]",
     eyebrowColor: "text-[#A81820]",
-    divider: "border-[#E3D5C1]",
-    watermarkColor: "text-[#241918]/[0.05]",
-    plateRing:
-      "bg-white border-[#E5D7C3] shadow-[0_28px_55px_rgba(36,25,24,0.18)]",
-    controlBtn:
-      "bg-white hover:bg-[#A81820] text-[#241918] hover:text-white border-[#DFD1BD] shadow-xs",
+    divider: "border-[#E5D7C3]",
+    watermarkColor: "text-[#241918]/[0.045]",
+    badgeBg: "bg-[#A81820]/10 text-[#A81820] border-[#A81820]/20",
+    cardBg:
+      "bg-white border-[#E7DAC8] hover:border-[#A81820]/60 text-[#241918]",
     ctaBg: "bg-[#A81820] text-white",
     ctaHover: "hover:bg-[#881219]",
-    cardBg:
-      "bg-white/85 border-[#E7DAC8] hover:border-[#A81820]/60 text-[#241918]",
-    cardActive: "bg-white border-[#A81820] ring-2 ring-[#A81820]/20 shadow-md",
-    progressTrack: "bg-[#241918]/12",
-    progressFill: "bg-[#A81820]",
     spotlight:
-      "radial-gradient(circle at 60% 45%, rgba(201,162,77,0.14) 0%, transparent 65%)",
+      "radial-gradient(circle at 80% 20%, rgba(201,162,77,0.14) 0%, transparent 60%)",
   },
   "crimson-noir": {
     isDark: true,
     pillHex: "#881219",
     sectionBg: "bg-[#1A0609]",
     textPrimary: "text-[#FAF6F0]",
-    textMuted: "text-[#DFCFC6]/80",
+    textMuted: "text-[#DFCFC6]/85",
     eyebrowColor: "text-[#EAD196]",
     divider: "border-white/15",
     watermarkColor: "text-white/[0.045]",
-    plateRing:
-      "bg-[#2C0B10] border-white/20 shadow-[0_32px_65px_rgba(0,0,0,0.72)]",
-    controlBtn:
-      "bg-white/10 hover:bg-white text-white hover:text-[#1A0609] border-white/25",
+    badgeBg: "bg-white/10 text-[#EAD196] border-[#EAD196]/30",
+    cardBg:
+      "bg-[#260C10]/90 border-white/15 hover:border-[#EAD196]/60 text-white",
     ctaBg: "bg-[#EAD196] text-[#1A0609]",
     ctaHover: "hover:bg-white",
-    cardBg:
-      "bg-white/[0.06] border-white/12 hover:border-[#EAD196]/60 text-white",
-    cardActive:
-      "bg-white/[0.14] border-[#EAD196] ring-2 ring-[#EAD196]/25 shadow-lg",
-    progressTrack: "bg-white/15",
-    progressFill: "bg-[#EAD196]",
     spotlight:
-      "radial-gradient(circle at 62% 45%, rgba(168,24,32,0.32) 0%, rgba(0,0,0,0) 68%)",
+      "radial-gradient(circle at 80% 20%, rgba(168,24,32,0.32) 0%, transparent 62%)",
   },
   "cardamom-forest": {
     isDark: true,
@@ -115,20 +92,13 @@ export const THEME_STYLES: Record<EditorialTheme, ThemeToken> = {
     eyebrowColor: "text-[#EAD196]",
     divider: "border-white/15",
     watermarkColor: "text-white/[0.05]",
-    plateRing:
-      "bg-[#1B3D30] border-[#EAD196]/25 shadow-[0_32px_65px_rgba(0,0,0,0.6)]",
-    controlBtn:
-      "bg-white/10 hover:bg-[#EAD196] text-white hover:text-[#112A21] border-white/25",
+    badgeBg: "bg-white/10 text-[#EAD196] border-[#EAD196]/30",
+    cardBg:
+      "bg-[#18392D]/90 border-white/15 hover:border-[#EAD196]/60 text-white",
     ctaBg: "bg-[#EAD196] text-[#112A21]",
     ctaHover: "hover:bg-white",
-    cardBg:
-      "bg-white/[0.07] border-white/12 hover:border-[#EAD196]/60 text-white",
-    cardActive:
-      "bg-white/[0.15] border-[#EAD196] ring-2 ring-[#EAD196]/25 shadow-lg",
-    progressTrack: "bg-white/15",
-    progressFill: "bg-[#EAD196]",
     spotlight:
-      "radial-gradient(circle at 60% 45%, rgba(45,122,88,0.28) 0%, transparent 65%)",
+      "radial-gradient(circle at 80% 20%, rgba(45,122,88,0.28) 0%, transparent 60%)",
   },
   "saffron-roast": {
     isDark: true,
@@ -139,20 +109,13 @@ export const THEME_STYLES: Record<EditorialTheme, ThemeToken> = {
     eyebrowColor: "text-[#F4C97A]",
     divider: "border-white/15",
     watermarkColor: "text-white/[0.05]",
-    plateRing:
-      "bg-[#3E200B] border-[#F4C97A]/25 shadow-[0_32px_65px_rgba(0,0,0,0.65)]",
-    controlBtn:
-      "bg-white/10 hover:bg-[#F4C97A] text-white hover:text-[#2B1506] border-white/25",
+    badgeBg: "bg-white/10 text-[#F4C97A] border-[#F4C97A]/30",
+    cardBg:
+      "bg-[#3B1E0A]/90 border-white/15 hover:border-[#F4C97A]/60 text-white",
     ctaBg: "bg-[#F4C97A] text-[#2B1506]",
     ctaHover: "hover:bg-white",
-    cardBg:
-      "bg-white/[0.07] border-white/12 hover:border-[#F4C97A]/60 text-white",
-    cardActive:
-      "bg-white/[0.15] border-[#F4C97A] ring-2 ring-[#F4C97A]/25 shadow-lg",
-    progressTrack: "bg-white/15",
-    progressFill: "bg-[#F4C97A]",
     spotlight:
-      "radial-gradient(circle at 60% 45%, rgba(217,119,6,0.26) 0%, transparent 65%)",
+      "radial-gradient(circle at 80% 20%, rgba(217,119,6,0.26) 0%, transparent 60%)",
   },
   "terracotta-clay": {
     isDark: true,
@@ -162,45 +125,31 @@ export const THEME_STYLES: Record<EditorialTheme, ThemeToken> = {
     textMuted: "text-[#F0D9CE]/85",
     eyebrowColor: "text-[#F5CF95]",
     divider: "border-white/15",
-    watermarkColor: "text-white/[0.055]",
-    plateRing:
-      "bg-[#762519] border-[#F5CF95]/25 shadow-[0_32px_65px_rgba(0,0,0,0.58)]",
-    controlBtn:
-      "bg-white/10 hover:bg-white text-white hover:text-[#5D1B12] border-white/25",
+    watermarkColor: "text-white/[0.05]",
+    badgeBg: "bg-white/10 text-[#F5CF95] border-[#F5CF95]/30",
+    cardBg:
+      "bg-[#702218]/90 border-white/15 hover:border-[#F5CF95]/60 text-white",
     ctaBg: "bg-white text-[#5D1B12]",
     ctaHover: "hover:bg-[#F5CF95]",
-    cardBg:
-      "bg-black/20 border-white/15 hover:border-[#F5CF95]/60 text-white",
-    cardActive:
-      "bg-black/35 border-[#F5CF95] ring-2 ring-[#F5CF95]/25 shadow-lg",
-    progressTrack: "bg-white/20",
-    progressFill: "bg-[#F5CF95]",
     spotlight:
-      "radial-gradient(circle at 62% 45%, rgba(245,207,149,0.18) 0%, transparent 65%)",
+      "radial-gradient(circle at 80% 20%, rgba(245,207,149,0.20) 0%, transparent 60%)",
   },
   "charcoal-ember": {
     isDark: true,
     pillHex: "#B34218",
     sectionBg: "bg-[#181211]",
     textPrimary: "text-[#FAF6F0]",
-    textMuted: "text-[#D7CBC7]/80",
+    textMuted: "text-[#D7CBC7]/85",
     eyebrowColor: "text-[#F29D52]",
     divider: "border-white/15",
     watermarkColor: "text-white/[0.045]",
-    plateRing:
-      "bg-[#29201E] border-[#F29D52]/25 shadow-[0_32px_65px_rgba(0,0,0,0.75)]",
-    controlBtn:
-      "bg-white/10 hover:bg-[#F29D52] text-white hover:text-[#181211] border-white/25",
+    badgeBg: "bg-white/10 text-[#F29D52] border-[#F29D52]/30",
+    cardBg:
+      "bg-[#251C1A]/90 border-white/15 hover:border-[#F29D52]/60 text-white",
     ctaBg: "bg-[#F29D52] text-[#181211]",
     ctaHover: "hover:bg-white",
-    cardBg:
-      "bg-white/[0.06] border-white/12 hover:border-[#F29D52]/60 text-white",
-    cardActive:
-      "bg-white/[0.14] border-[#F29D52] ring-2 ring-[#F29D52]/25 shadow-lg",
-    progressTrack: "bg-white/15",
-    progressFill: "bg-[#F29D52]",
     spotlight:
-      "radial-gradient(circle at 60% 45%, rgba(234,88,12,0.22) 0%, transparent 65%)",
+      "radial-gradient(circle at 80% 20%, rgba(234,88,12,0.22) 0%, transparent 60%)",
   },
   sand: {
     isDark: false,
@@ -210,21 +159,14 @@ export const THEME_STYLES: Record<EditorialTheme, ThemeToken> = {
     textMuted: "text-[#63514C]",
     eyebrowColor: "text-[#9C4312]",
     divider: "border-[#DCCBB3]",
-    watermarkColor: "text-[#241918]/[0.055]",
-    plateRing:
-      "bg-[#FAF6F0] border-[#D9C7AE] shadow-[0_28px_55px_rgba(36,25,24,0.18)]",
-    controlBtn:
-      "bg-[#FAF6F0] hover:bg-[#9C4312] text-[#241918] hover:text-white border-[#D6C4AB] shadow-xs",
+    watermarkColor: "text-[#241918]/[0.05]",
+    badgeBg: "bg-[#9C4312]/10 text-[#9C4312] border-[#9C4312]/20",
+    cardBg:
+      "bg-[#FAF6F0] border-[#DDD0BC] hover:border-[#9C4312]/60 text-[#241918]",
     ctaBg: "bg-[#9C4312] text-white",
     ctaHover: "hover:bg-[#7A320B]",
-    cardBg:
-      "bg-[#FAF6F0]/80 border-[#DDD0BC] hover:border-[#9C4312]/60 text-[#241918]",
-    cardActive:
-      "bg-[#FAF6F0] border-[#9C4312] ring-2 ring-[#9C4312]/20 shadow-md",
-    progressTrack: "bg-[#241918]/12",
-    progressFill: "bg-[#9C4312]",
     spotlight:
-      "radial-gradient(circle at 60% 45%, rgba(156,67,18,0.10) 0%, transparent 65%)",
+      "radial-gradient(circle at 80% 20%, rgba(156,67,18,0.10) 0%, transparent 60%)",
   },
   "rose-velvet": {
     isDark: true,
@@ -234,21 +176,14 @@ export const THEME_STYLES: Record<EditorialTheme, ThemeToken> = {
     textMuted: "text-[#F2D5DF]/85",
     eyebrowColor: "text-[#FAD1C4]",
     divider: "border-white/15",
-    watermarkColor: "text-white/[0.055]",
-    plateRing:
-      "bg-[#6C1A3A] border-[#FAD1C4]/25 shadow-[0_32px_65px_rgba(0,0,0,0.6)]",
-    controlBtn:
-      "bg-white/10 hover:bg-[#FAD1C4] text-white hover:text-[#52122B] border-white/25",
+    watermarkColor: "text-white/[0.05]",
+    badgeBg: "bg-white/10 text-[#FAD1C4] border-[#FAD1C4]/30",
+    cardBg:
+      "bg-[#651735]/90 border-white/15 hover:border-[#FAD1C4]/60 text-white",
     ctaBg: "bg-[#FAD1C4] text-[#52122B]",
     ctaHover: "hover:bg-white",
-    cardBg:
-      "bg-black/20 border-white/15 hover:border-[#FAD1C4]/60 text-white",
-    cardActive:
-      "bg-black/35 border-[#FAD1C4] ring-2 ring-[#FAD1C4]/25 shadow-lg",
-    progressTrack: "bg-white/20",
-    progressFill: "bg-[#FAD1C4]",
     spotlight:
-      "radial-gradient(circle at 60% 45%, rgba(244,114,182,0.22) 0%, transparent 65%)",
+      "radial-gradient(circle at 80% 20%, rgba(244,114,182,0.22) 0%, transparent 60%)",
   },
   "pistachio-cream": {
     isDark: false,
@@ -258,45 +193,31 @@ export const THEME_STYLES: Record<EditorialTheme, ThemeToken> = {
     textMuted: "text-[#485E4F]",
     eyebrowColor: "text-[#2A6041]",
     divider: "border-[#CBD8C6]",
-    watermarkColor: "text-[#1A2B20]/[0.055]",
-    plateRing:
-      "bg-white border-[#C5D5BF] shadow-[0_28px_55px_rgba(26,43,32,0.16)]",
-    controlBtn:
-      "bg-white hover:bg-[#2A6041] text-[#1A2B20] hover:text-white border-[#C4D4BE] shadow-xs",
+    watermarkColor: "text-[#1A2B20]/[0.05]",
+    badgeBg: "bg-[#2A6041]/10 text-[#2A6041] border-[#2A6041]/20",
+    cardBg:
+      "bg-white border-[#CFDDC9] hover:border-[#2A6041]/60 text-[#1A2B20]",
     ctaBg: "bg-[#2A6041] text-white",
     ctaHover: "hover:bg-[#1E472F]",
-    cardBg:
-      "bg-white/85 border-[#CFDDC9] hover:border-[#2A6041]/60 text-[#1A2B20]",
-    cardActive:
-      "bg-white border-[#2A6041] ring-2 ring-[#2A6041]/20 shadow-md",
-    progressTrack: "bg-[#1A2B20]/12",
-    progressFill: "bg-[#2A6041]",
     spotlight:
-      "radial-gradient(circle at 60% 45%, rgba(42,96,65,0.12) 0%, transparent 65%)",
+      "radial-gradient(circle at 80% 20%, rgba(42,96,65,0.12) 0%, transparent 60%)",
   },
   burgundy: {
     isDark: true,
     pillHex: "#6E1023",
     sectionBg: "bg-[#380811]",
     textPrimary: "text-[#FAF6F0]",
-    textMuted: "text-[#EADFD4]/80",
+    textMuted: "text-[#EADFD4]/85",
     eyebrowColor: "text-[#F5C7C0]",
     divider: "border-white/15",
     watermarkColor: "text-white/[0.05]",
-    plateRing:
-      "bg-[#4F0C19] border-white/25 shadow-[0_32px_65px_rgba(0,0,0,0.65)]",
-    controlBtn:
-      "bg-white/10 hover:bg-[#F5C7C0] text-white hover:text-[#380811] border-white/25",
+    badgeBg: "bg-white/10 text-[#F5C7C0] border-[#F5C7C0]/30",
+    cardBg:
+      "bg-[#4A0D18]/90 border-white/15 hover:border-[#F5C7C0]/60 text-white",
     ctaBg: "bg-white text-[#380811]",
     ctaHover: "hover:bg-[#F5C7C0]",
-    cardBg:
-      "bg-black/20 border-white/15 hover:border-[#F5C7C0]/60 text-white",
-    cardActive:
-      "bg-black/35 border-[#F5C7C0] ring-2 ring-[#F5C7C0]/25 shadow-lg",
-    progressTrack: "bg-white/20",
-    progressFill: "bg-[#F5C7C0]",
     spotlight:
-      "radial-gradient(circle at 62% 45%, rgba(245,199,192,0.16) 0%, transparent 65%)",
+      "radial-gradient(circle at 80% 20%, rgba(245,199,192,0.18) 0%, transparent 60%)",
   },
   "honey-champagne": {
     isDark: false,
@@ -306,21 +227,14 @@ export const THEME_STYLES: Record<EditorialTheme, ThemeToken> = {
     textMuted: "text-[#6D4D3D]",
     eyebrowColor: "text-[#9E5A14]",
     divider: "border-[#DFCAA8]",
-    watermarkColor: "text-[#2D170E]/[0.055]",
-    plateRing:
-      "bg-[#FFFBF4] border-[#DCC39B] shadow-[0_28px_55px_rgba(45,23,14,0.18)]",
-    controlBtn:
-      "bg-[#FFFBF4] hover:bg-[#B06516] text-[#2D170E] hover:text-white border-[#D9BE94] shadow-xs",
+    watermarkColor: "text-[#2D170E]/[0.05]",
+    badgeBg: "bg-[#B06516]/10 text-[#9E5A14] border-[#B06516]/20",
+    cardBg:
+      "bg-[#FFFBF4] border-[#E2CFAF] hover:border-[#B06516]/60 text-[#2D170E]",
     ctaBg: "bg-[#B06516] text-white",
     ctaHover: "hover:bg-[#8C4D0D]",
-    cardBg:
-      "bg-[#FFFBF4]/80 border-[#E2CFAF] hover:border-[#B06516]/60 text-[#2D170E]",
-    cardActive:
-      "bg-[#FFFBF4] border-[#B06516] ring-2 ring-[#B06516]/20 shadow-md",
-    progressTrack: "bg-[#2D170E]/12",
-    progressFill: "bg-[#B06516]",
     spotlight:
-      "radial-gradient(circle at 60% 45%, rgba(176,101,22,0.12) 0%, transparent 65%)",
+      "radial-gradient(circle at 80% 20%, rgba(176,101,22,0.12) 0%, transparent 60%)",
   },
   "mango-spice": {
     isDark: true,
@@ -331,20 +245,13 @@ export const THEME_STYLES: Record<EditorialTheme, ThemeToken> = {
     eyebrowColor: "text-[#F8C962]",
     divider: "border-white/15",
     watermarkColor: "text-white/[0.05]",
-    plateRing:
-      "bg-[#52300B] border-[#F8C962]/25 shadow-[0_32px_65px_rgba(0,0,0,0.62)]",
-    controlBtn:
-      "bg-white/10 hover:bg-[#F8C962] text-white hover:text-[#3C2207] border-white/25",
+    badgeBg: "bg-white/10 text-[#F8C962] border-[#F8C962]/30",
+    cardBg:
+      "bg-[#4D2C0A]/90 border-white/15 hover:border-[#F8C962]/60 text-white",
     ctaBg: "bg-[#F8C962] text-[#3C2207]",
     ctaHover: "hover:bg-white",
-    cardBg:
-      "bg-black/20 border-white/15 hover:border-[#F8C962]/60 text-white",
-    cardActive:
-      "bg-black/35 border-[#F8C962] ring-2 ring-[#F8C962]/25 shadow-lg",
-    progressTrack: "bg-white/20",
-    progressFill: "bg-[#F8C962]",
     spotlight:
-      "radial-gradient(circle at 60% 45%, rgba(248,201,98,0.2) 0%, transparent 65%)",
+      "radial-gradient(circle at 80% 20%, rgba(248,201,98,0.20) 0%, transparent 60%)",
   },
 };
 
@@ -450,16 +357,6 @@ export const CATEGORY_THEME_META: Record<
   },
 };
 
-const EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
-const TRANSITION_MS = 680;
-
-interface ReelState {
-  active: number;
-  prev: number | null;
-  dir: 1 | -1;
-  stepId: number;
-}
-
 export function MenuEditorialSection({
   meta,
   items,
@@ -470,72 +367,48 @@ export function MenuEditorialSection({
   sectionIndex: number;
 }) {
   const { addToCart, favorites, toggleFavorite } = useCart();
-  const [reel, setReel] = useState<ReelState>({
-    active: 0,
-    prev: null,
-    dir: 1,
-    stepId: 0,
-  });
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [watermarkDrift, setWatermarkDrift] = useState(0);
   const [addedId, setAddedId] = useState<string | null>(null);
-  const cleanupRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const safeActive = items.length > 0 ? reel.active % items.length : 0;
-  const safePrev =
-    reel.prev !== null && reel.prev < items.length ? reel.prev : null;
+  useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
 
-  const autoPlayMs = 5000 + sectionIndex * 650;
-
-  const transitionTo = useCallback(
-    (nextIdx: number, dir: 1 | -1) => {
-      if (items.length <= 1) return;
-      setReel((curr) => {
-        const currentIdx = curr.active % items.length;
-        if (nextIdx === currentIdx) return curr;
-        return {
-          active: nextIdx,
-          prev: currentIdx,
-          dir,
-          stepId: curr.stepId + 1,
-        };
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        const el = sectionRef.current;
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          const progress =
+            (window.innerHeight - rect.top) /
+            (window.innerHeight + rect.height);
+          const clamped = Math.max(0, Math.min(1, progress));
+          const dir = sectionIndex % 2 === 0 ? -1 : 1;
+          setWatermarkDrift((clamped - 0.5) * 140 * dir);
+        }
+        raf = 0;
       });
-
-      if (cleanupRef.current) clearTimeout(cleanupRef.current);
-      cleanupRef.current = setTimeout(() => {
-        setReel((curr) => ({ ...curr, prev: null }));
-      }, TRANSITION_MS + 40);
-    },
-    [items.length]
-  );
-
-  useEffect(() => {
-    setReel({ active: 0, prev: null, dir: 1, stepId: 0 });
-  }, [items.length, meta.id]);
-
-  useEffect(() => {
-    return () => {
-      if (cleanupRef.current) clearTimeout(cleanupRef.current);
     };
-  }, []);
 
-  useEffect(() => {
-    if (items.length <= 1) return;
-    const id = setTimeout(() => {
-      const nextIdx = (safeActive + 1) % items.length;
-      transitionTo(nextIdx, 1);
-    }, autoPlayMs);
-    return () => clearTimeout(id);
-  }, [items.length, safeActive, reel.stepId, autoPlayMs, transitionTo]);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [sectionIndex]);
 
   if (items.length === 0) return null;
 
   const theme = THEME_STYLES[meta.theme];
-  const current = items[safeActive];
-  const previous = safePrev !== null ? items[safePrev] : null;
-  const hasAnimated = reel.stepId > 0;
   const isDark = theme.isDark;
-
-  const prevPeekIdx = (safeActive - 1 + items.length) % items.length;
-  const nextPeekIdx = (safeActive + 1) % items.length;
 
   const handleQuickAdd = (item: MenuItem) => {
     addToCart({
@@ -554,443 +427,215 @@ export function MenuEditorialSection({
 
   return (
     <section
+      ref={sectionRef}
       id={`section-${meta.id}`}
-      className={`relative overflow-hidden py-14 sm:py-20 border-b transition-colors duration-700 ${theme.sectionBg} ${theme.divider} scroll-mt-20`}
+      className={`relative overflow-hidden py-14 sm:py-20 border-b transition-colors duration-700 ${theme.sectionBg} ${theme.divider} scroll-mt-24`}
     >
-      {/* Ambient Radial Studio Light */}
+      {/* Ambient Radial Spotlight */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{ background: theme.spotlight }}
       />
 
-      {/* Giant Background Watermark Typography */}
+      {/* Scroll-Driven Horizontal Parallax Background Watermark */}
       <div
         aria-hidden="true"
-        className="pointer-events-none select-none absolute inset-x-0 top-1/2 -translate-y-1/2 flex items-center justify-center overflow-hidden"
+        className="pointer-events-none select-none absolute inset-x-0 top-10 flex items-center justify-center overflow-hidden"
       >
         <span
-          className={`font-serif text-[5.5rem] sm:text-[9rem] lg:text-[12rem] font-extrabold uppercase tracking-wider whitespace-nowrap ${theme.watermarkColor}`}
+          style={{
+            transform: `translate3d(${watermarkDrift}px, 0, 0)`,
+            willChange: "transform",
+          }}
+          className={`font-serif text-[4.5rem] sm:text-[7.5rem] lg:text-[10rem] font-extrabold uppercase tracking-wider whitespace-nowrap transition-transform duration-150 ease-out ${theme.watermarkColor}`}
         >
           {meta.watermark}
         </span>
       </div>
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
-        {/* Top Editorial Header Row */}
-        <div
-          className={`pb-8 border-b ${theme.divider} grid grid-cols-1 lg:grid-cols-12 gap-6 items-end`}
-        >
-          <div className="lg:col-span-7">
-            <div className="flex items-center gap-3 mb-3">
-              <span
-                className={`text-[11px] font-bold uppercase tracking-[0.24em] ${theme.eyebrowColor}`}
-              >
-                {meta.number} — {meta.eyebrow}
-              </span>
-              <span
-                className={`h-px flex-1 max-w-[120px] ${
-                  isDark ? "bg-white/25" : "bg-[#241918]/20"
-                }`}
-              />
-            </div>
-            <h2
-              className={`font-serif text-3xl sm:text-5xl font-bold leading-[1.08] tracking-tight ${theme.textPrimary}`}
-            >
-              {meta.headline}
-            </h2>
-          </div>
-
-          <div className="lg:col-span-5 flex flex-col lg:items-end justify-end gap-2">
-            <p
-              className={`text-xs sm:text-sm leading-relaxed max-w-md lg:text-right ${theme.textMuted}`}
-            >
-              {meta.subline}
-            </p>
-            <span
-              className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest ${theme.eyebrowColor}`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              {items.length}{" "}
-              {items.length === 1 ? "Signature Dish" : "Signature Dishes"}
-            </span>
-          </div>
-        </div>
-
-        {/* Center Interactive Kinetic Plate Stage */}
-        <div className="py-10 sm:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          {/* Left Dish Narrative + Price + Add CTA */}
-          <div className="lg:col-span-5 order-2 lg:order-1 relative min-h-[230px] flex items-center overflow-hidden">
-            {previous && (
-              <div
-                key={`out-info-${reel.stepId}`}
-                style={{
-                  animation: `${
-                    reel.dir === 1 ? "kwalityTextOutNext" : "kwalityTextOutPrev"
-                  } 540ms ${EASING} both`,
-                }}
-                className="absolute inset-0 flex items-center pointer-events-none"
-              >
-                <div className="w-full space-y-3 text-center lg:text-left">
-                  <span
-                    className={`inline-block text-[11px] font-bold uppercase tracking-widest ${theme.eyebrowColor}`}
-                  >
-                    {previous.category} ·{" "}
-                    {previous.isVegetarian ? "Veg" : "Non-Veg"}
-                  </span>
-                  <h3
-                    className={`font-serif text-2xl sm:text-4xl font-bold leading-tight ${theme.textPrimary}`}
-                  >
-                    {previous.name}
-                  </h3>
-                  <p
-                    className={`text-xs sm:text-sm leading-relaxed max-w-md mx-auto lg:mx-0 ${theme.textMuted}`}
-                  >
-                    {previous.description}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            <div
-              key={`in-info-${reel.stepId}`}
-              style={
-                hasAnimated
-                  ? {
-                      animation: `${
-                        reel.dir === 1
-                          ? "kwalityTextInNext"
-                          : "kwalityTextInPrev"
-                      } 600ms ${EASING} both`,
-                    }
-                  : undefined
-              }
-              className="relative w-full space-y-3.5 text-center lg:text-left"
-            >
-              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
+        {/* Clean Editorial Section Header */}
+        <ScrollReveal>
+          <div
+            className={`pb-8 mb-8 border-b ${theme.divider} flex flex-col lg:flex-row lg:items-end justify-between gap-5`}
+          >
+            <div className="max-w-2xl">
+              <div className="flex items-center gap-3 mb-2.5">
                 <span
-                  className={`text-[11px] font-bold uppercase tracking-[0.2em] ${theme.eyebrowColor}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] ${theme.badgeBg}`}
                 >
-                  {current.category}
+                  {meta.number} · {meta.eyebrow}
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                    isDark
-                      ? current.isVegetarian
-                        ? "bg-emerald-600/20 text-emerald-300 border border-emerald-400/30"
-                        : "bg-[#A81820]/25 text-[#F6A5AA] border border-[#A81820]/40"
-                      : current.isVegetarian
-                      ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                      : "bg-[#A81820]/10 text-[#A81820] border border-[#A81820]/20"
+                  className={`hidden sm:inline-block h-px w-16 ${
+                    isDark ? "bg-white/25" : "bg-[#241918]/20"
                   }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      current.isVegetarian ? "bg-emerald-500" : "bg-[#A81820]"
-                    }`}
-                  />
-                  {current.isVegetarian ? "Veg" : "Non-Veg"}
-                </span>
-                {current.popular && (
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold border ${
-                      isDark
-                        ? "border-white/25 text-white/90"
-                        : "border-current/25 opacity-80"
-                    }`}
-                  >
-                    House Favorite
-                  </span>
-                )}
+                />
               </div>
-
-              <h3
-                className={`font-serif text-3xl sm:text-4xl font-bold leading-tight ${theme.textPrimary}`}
+              <h2
+                className={`font-serif text-3xl sm:text-4xl lg:text-5xl font-bold leading-tight tracking-tight ${theme.textPrimary}`}
               >
-                <Link
-                  href={`/menu/${current.id}`}
-                  className="hover:underline underline-offset-4"
-                >
-                  {current.name}
-                </Link>
-              </h3>
+                {meta.headline}
+              </h2>
+            </div>
 
+            <div className="flex flex-col lg:items-end gap-2 max-w-md">
               <p
-                className={`text-xs sm:text-sm leading-relaxed max-w-md mx-auto lg:mx-0 ${theme.textMuted}`}
+                className={`text-xs sm:text-sm leading-relaxed lg:text-right ${theme.textMuted}`}
               >
-                {current.description}
+                {meta.subline}
               </p>
-
-              <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-3">
-                <span
-                  className={`font-serif text-2xl font-bold ${theme.textPrimary}`}
-                >
-                  ${current.price.toFixed(2)}
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() => handleQuickAdd(current)}
-                  className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold shadow-lg transition hover:scale-105 active:scale-95 cursor-pointer ${theme.ctaBg} ${theme.ctaHover}`}
-                >
-                  {addedId === current.id ? (
-                    <>
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Added to Order</span>
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add to Order</span>
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => toggleFavorite(current.id)}
-                  aria-label={`Favorite ${current.name}`}
-                  className={`w-9 h-9 rounded-full border flex items-center justify-center transition cursor-pointer ${theme.controlBtn}`}
-                >
-                  <Heart
-                    className={`w-4 h-4 ${
-                      favorites.includes(current.id)
-                        ? "fill-[#A81820] text-[#A81820]"
-                        : ""
-                    }`}
-                  />
-                </button>
-              </div>
+              <span
+                className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest ${theme.eyebrowColor}`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                {items.length} {items.length === 1 ? "Dish" : "Dishes"} Ready to Order
+              </span>
             </div>
           </div>
+        </ScrollReveal>
 
-          {/* Right/Center Rotating Overhead Plate Carousel Stage */}
-          <div className="lg:col-span-7 order-1 lg:order-2 relative h-[270px] sm:h-[320px] flex items-center justify-center overflow-hidden">
-            {items.length > 1 && (
-              <button
-                type="button"
-                onClick={() => transitionTo(prevPeekIdx, -1)}
-                aria-label={`Preview ${items[prevPeekIdx].name}`}
-                className="hidden sm:block absolute left-2 lg:left-6 z-0 w-28 h-28 md:w-36 md:h-36 rounded-full overflow-hidden opacity-30 hover:opacity-65 scale-90 hover:scale-95 transition-all duration-500 cursor-pointer border border-white/15"
-              >
-                <img
-                  src={items[prevPeekIdx].image}
-                  alt={items[prevPeekIdx].name}
-                  className="w-full h-full object-cover"
-                />
-              </button>
-            )}
+        {/* Clear, Scannable Animated Menu Card Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {items.map((item, idx) => {
+            const isFav = favorites.includes(item.id);
+            const isAdded = addedId === item.id;
 
-            {items.length > 1 && (
-              <button
-                type="button"
-                onClick={() => transitionTo(nextPeekIdx, 1)}
-                aria-label={`Preview ${items[nextPeekIdx].name}`}
-                className="hidden sm:block absolute right-2 lg:right-6 z-0 w-28 h-28 md:w-36 md:h-36 rounded-full overflow-hidden opacity-30 hover:opacity-65 scale-90 hover:scale-95 transition-all duration-500 cursor-pointer border border-white/15"
+            return (
+              <ScrollReveal
+                key={item.id}
+                direction="up"
+                delayMs={(idx % 4) * 85}
+                className="h-full"
               >
-                <img
-                  src={items[nextPeekIdx].image}
-                  alt={items[nextPeekIdx].name}
-                  className="w-full h-full object-cover"
-                />
-              </button>
-            )}
-
-            {previous && (
-              <div
-                key={`out-plate-${reel.stepId}`}
-                style={{
-                  animation: `${
-                    reel.dir === 1
-                      ? "kwalityReelPlateOutNext"
-                      : "kwalityReelPlateOutPrev"
-                  } ${TRANSITION_MS}ms ${EASING} both`,
-                }}
-                className="absolute inset-0 flex items-center justify-center pointer-events-none z-10"
-              >
-                <div
-                  className={`w-52 h-52 sm:w-64 sm:h-64 rounded-full p-2.5 border ${theme.plateRing} overflow-hidden`}
+                <article
+                  className={`group h-full rounded-2xl border shadow-sm hover:shadow-2xl transition-all duration-500 hover:-translate-y-2 overflow-hidden flex flex-col ${theme.cardBg}`}
                 >
-                  <img
-                    src={previous.image}
-                    alt={previous.name}
-                    className="w-full h-full rounded-full object-cover"
-                  />
-                </div>
-              </div>
-            )}
-
-            <div
-              key={`in-plate-${reel.stepId}`}
-              style={
-                hasAnimated
-                  ? {
-                      animation: `${
-                        reel.dir === 1
-                          ? "kwalityReelPlateInNext"
-                          : "kwalityReelPlateInPrev"
-                      } ${TRANSITION_MS}ms ${EASING} both`,
-                    }
-                  : undefined
-              }
-              className="relative z-20"
-            >
-              <Link
-                href={`/menu/${current.id}`}
-                className="block animate-float-slow group"
-              >
-                <div
-                  className={`w-52 h-52 sm:w-64 sm:h-64 rounded-full p-2.5 border ${theme.plateRing} overflow-hidden`}
-                >
-                  <img
-                    src={current.image}
-                    alt={current.name}
-                    className="w-full h-full rounded-full object-cover group-hover:scale-105 transition-transform duration-700"
-                  />
-                </div>
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* Stage Control Bar */}
-        <div
-          className={`py-4 border-t border-b ${theme.divider} flex flex-wrap items-center justify-between gap-4`}
-        >
-          <div className="flex items-center gap-4 min-w-[170px]">
-            <span
-              className={`text-xs font-bold tracking-[0.2em] tabular-nums ${theme.textPrimary}`}
-            >
-              {String(safeActive + 1).padStart(2, "0")} /{" "}
-              {String(items.length).padStart(2, "0")}
-            </span>
-            {items.length > 1 && (
-              <div className="flex items-center gap-1.5 flex-1 max-w-[140px]">
-                {items.map((item, idx) => (
-                  <button
-                    key={item.id + "-dot"}
-                    type="button"
-                    onClick={() =>
-                      transitionTo(idx, idx >= safeActive ? 1 : -1)
-                    }
-                    aria-label={`Spotlight ${item.name}`}
-                    className={`h-1 flex-1 rounded-full overflow-hidden cursor-pointer ${theme.progressTrack}`}
-                  >
-                    {idx === safeActive ? (
-                      <div
-                        key={`sec-prog-${reel.stepId}`}
-                        style={{
-                          animation: `kwalitySlideProgress ${autoPlayMs}ms linear both`,
-                          transformOrigin: "left center",
-                        }}
-                        className={`h-full w-full ${theme.progressFill}`}
+                  {/* Dish Photo with Hover Zoom & Clean Badges */}
+                  <div className="relative h-48 overflow-hidden bg-black/10">
+                    <Link href={`/menu/${item.id}`} className="block w-full h-full">
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700"
                       />
-                    ) : (
-                      <div
-                        className={`h-full ${
-                          idx < safeActive
-                            ? `w-full opacity-55 ${theme.progressFill}`
-                            : "w-0"
+                    </Link>
+
+                    <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-white/95 shadow-xs ${
+                          item.isVegetarian ? "text-emerald-800" : "text-[#A81820]"
+                        }`}
+                      >
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            item.isVegetarian ? "bg-emerald-600" : "bg-[#A81820]"
+                          }`}
+                        />
+                        {item.isVegetarian ? "Veg" : "Non-Veg"}
+                      </span>
+
+                      {item.popular && (
+                        <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-[#241918]/90 text-[#EAD196] shadow-xs">
+                          Popular
+                        </span>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => toggleFavorite(item.id)}
+                      aria-label={`Favorite ${item.name}`}
+                      className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 hover:bg-white flex items-center justify-center shadow-sm transition cursor-pointer"
+                    >
+                      <Heart
+                        className={`w-4 h-4 ${
+                          isFav ? "fill-[#A81820] text-[#A81820]" : "text-[#6C5B57]"
                         }`}
                       />
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {items.length > 1 && (
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => transitionTo(prevPeekIdx, -1)}
-                aria-label={`Previous dish in ${meta.eyebrow}`}
-                className={`w-10 h-10 rounded-full border flex items-center justify-center transition active:scale-90 cursor-pointer ${theme.controlBtn}`}
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => transitionTo(nextPeekIdx, 1)}
-                aria-label={`Next dish in ${meta.eyebrow}`}
-                className={`w-10 h-10 rounded-full border flex items-center justify-center transition active:scale-90 cursor-pointer ${theme.controlBtn}`}
-              >
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-
-          <Link
-            href={`/menu/${current.id}`}
-            className={`text-[11px] font-bold uppercase tracking-[0.2em] inline-flex items-center gap-1.5 transition hover:gap-2.5 ${theme.eyebrowColor}`}
-          >
-            <span>Inspect {current.name}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
-
-        {/* Quick-Select Cards Strip Within This Section */}
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {items.map((item, idx) => {
-            const isSelected = idx === safeActive;
-            return (
-              <div
-                key={item.id}
-                onClick={() => transitionTo(idx, idx >= safeActive ? 1 : -1)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    transitionTo(idx, idx >= safeActive ? 1 : -1);
-                  }
-                }}
-                className={`group rounded-2xl border p-3 flex items-center gap-3 transition-all duration-300 cursor-pointer ${
-                  isSelected ? theme.cardActive : theme.cardBg
-                }`}
-              >
-                <img
-                  src={item.image}
-                  alt={item.name}
-                  className="w-14 h-14 rounded-xl object-cover shrink-0 group-hover:scale-105 transition-transform duration-300"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                        item.isVegetarian ? "bg-emerald-500" : "bg-[#A81820]"
-                      }`}
-                    />
-                    <span
-                      className={`text-[10px] uppercase tracking-wider font-semibold truncate ${theme.textMuted}`}
-                    >
-                      {item.category}
-                    </span>
+                    </button>
                   </div>
-                  <p className="font-serif text-sm font-bold truncate">
-                    {item.name}
-                  </p>
-                  <p className={`text-xs font-semibold ${theme.eyebrowColor}`}>
-                    ${item.price.toFixed(2)}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleQuickAdd(item);
-                  }}
-                  aria-label={`Quick add ${item.name}`}
-                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition cursor-pointer ${theme.ctaBg} ${theme.ctaHover}`}
-                >
-                  {addedId === item.id ? (
-                    <Check className="w-3.5 h-3.5" />
-                  ) : (
-                    <Plus className="w-3.5 h-3.5" />
-                  )}
-                </button>
-              </div>
+
+                  {/* Card Body: Clear Title, Description, Price & Instant Add */}
+                  <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span
+                          className={`text-[10px] font-bold uppercase tracking-[0.18em] ${theme.eyebrowColor}`}
+                        >
+                          {item.category}
+                        </span>
+                        {item.supportsSpiceLevel && (
+                          <span className={`text-[10px] ${theme.textMuted}`}>
+                            Custom Spice
+                          </span>
+                        )}
+                      </div>
+
+                      <Link href={`/menu/${item.id}`} className="block group/title">
+                        <h3
+                          className={`font-serif text-lg font-bold leading-snug group-hover/title:underline underline-offset-4 ${theme.textPrimary}`}
+                        >
+                          {item.name}
+                        </h3>
+                      </Link>
+
+                      <p
+                        className={`mt-1.5 text-xs leading-relaxed line-clamp-2 ${theme.textMuted}`}
+                      >
+                        {item.description}
+                      </p>
+                    </div>
+
+                    <div
+                      className={`pt-3.5 border-t ${theme.divider} flex items-center justify-between gap-2`}
+                    >
+                      <div>
+                        <span
+                          className={`font-serif text-xl font-bold ${theme.textPrimary}`}
+                        >
+                          ${item.price.toFixed(2)}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={`/menu/${item.id}`}
+                          aria-label={`Customize ${item.name}`}
+                          className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1.5 rounded-full border transition ${
+                            isDark
+                              ? "border-white/20 text-white/85 hover:bg-white/10"
+                              : "border-[#241918]/15 text-[#241918]/80 hover:bg-black/5"
+                          }`}
+                        >
+                          <span>Details</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </Link>
+
+                        <button
+                          type="button"
+                          onClick={() => handleQuickAdd(item)}
+                          aria-label={`Add ${item.name} to order`}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold shadow-sm transition active:scale-95 cursor-pointer ${theme.ctaBg} ${theme.ctaHover}`}
+                        >
+                          {isAdded ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Added</span>
+                            </>
+                          ) : (
+                            <>
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              </ScrollReveal>
             );
           })}
         </div>

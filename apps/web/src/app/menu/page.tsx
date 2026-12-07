@@ -80,10 +80,30 @@ function MenuContent() {
   const [search, setSearch] = useState("");
   const [dietFilter, setDietFilter] = useState<"ALL" | "VEG" | "NON_VEG">("ALL");
   const [muted, setMuted] = useState(true);
+  const [scrollProgress, setScrollProgress] = useState(0);
 
   useEffect(() => {
     setCategory(searchParams.get("category") || "All");
   }, [searchParams]);
+
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        const doc = document.documentElement;
+        const maxScroll = doc.scrollHeight - window.innerHeight;
+        setScrollProgress(maxScroll > 0 ? Math.min(1, window.scrollY / maxScroll) : 0);
+        raf = 0;
+      });
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
 
   useEffect(() => {
     fetch("/api/menu")
@@ -166,6 +186,20 @@ function MenuContent() {
 
   return (
     <div>
+      {/* Smooth Menu Reading Progress Bar */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed top-0 inset-x-0 z-50 h-[3px]"
+      >
+        <div
+          style={{
+            transform: `scaleX(${scrollProgress})`,
+            transformOrigin: "left center",
+          }}
+          className="h-full w-full bg-gradient-to-r from-[#A81820] via-[#C9A24D] to-[#A81820] transition-transform duration-100 ease-out"
+        />
+      </div>
+
       {/* Full-bleed Our Menu Video Banner */}
       <section className="relative overflow-hidden bg-[#240508] text-white min-h-[260px] sm:min-h-[320px] flex items-center">
         <div className="absolute inset-0">
@@ -236,23 +270,33 @@ function MenuContent() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {/* Quick Section Jump Anchors when viewing All */}
+              {/* Quick Section Jump Links with Clear Titles */}
               {category === "All" && (
-                <div className="hidden lg:flex items-center gap-1.5 text-[11px] font-semibold text-[#6C5B57]">
+                <div className="hidden lg:flex items-center gap-1 text-[11px] font-semibold text-[#6C5B57]">
                   <span className="uppercase tracking-wider text-[10px] text-[#A81820] mr-1">
-                    Chapters:
+                    Jump to:
                   </span>
-                  {EDITORIAL_SECTIONS.map((sec) => (
+                  {[
+                    { id: "starters-chaats", label: "Starters" },
+                    { id: "north-indian-tandoor", label: "Curries & Tandoor" },
+                    { id: "biryani-south", label: "Biryani & Dosas" },
+                    { id: "creamery-kulfi", label: "Ice Cream & Kulfi" },
+                    { id: "sweets-beverages", label: "Sweets & Drinks" },
+                  ].map((sec) => (
                     <a
                       key={sec.id}
                       href={`#section-${sec.id}`}
                       className="px-2.5 py-1 rounded-full hover:bg-[#EFE5D7] hover:text-[#241918] transition"
                     >
-                      {sec.number}
+                      {sec.label}
                     </a>
                   ))}
                 </div>
               )}
+
+              <span className="text-[11px] font-semibold text-[#6C5B57] bg-white border border-[#E7DAC8] rounded-full px-3 py-1">
+                {filtered.length} {filtered.length === 1 ? "Dish" : "Dishes"}
+              </span>
 
               <div className="inline-flex self-start sm:self-auto rounded-full bg-white border border-[#E7DAC8] p-1 text-xs font-semibold shadow-xs">
                 <button
