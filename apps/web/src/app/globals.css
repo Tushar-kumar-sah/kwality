@@ -34,3 +34,33 @@ h1, h2, .font-display {
 h3, h4 {
   font-family: var(--font-sans);
 }
+
+@keyframes kwalityScooterDrive {
+  0% {
+    transform: translateX(-12%) translateY(0px);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  25% {
+    transform: translateX(20vw) translateY(-3px);
+  }
+  50% {
+    transform: translateX(48vw) translateY(2px);
+  }
+  75% {
+    transform: translateX(76vw) translateY(-3px);
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(104vw) translateY(0px);
+    opacity: 0;
+  }
+}
+
+.animate-scooter-drive {
+  animation: kwalityScooterDrive 16s linear infinite;
+}
