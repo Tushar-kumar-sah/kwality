@@ -7,6 +7,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { CartDrawer } from "@/components/CartDrawer";
 import { IndianHeritageBackdrop } from "@/components/IndianHeritageBackdrop";
+import { KwalityChatbot } from "@/components/KwalityChatbot";
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -26,6 +27,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
           <Footer />
         </div>
         <CartDrawer />
+        <KwalityChatbot />
       </div>
     </CartProvider>
   );
