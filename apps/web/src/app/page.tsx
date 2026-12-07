@@ -78,6 +78,95 @@ export default function HomePage() {
       {/* 2. ILLUSTRATED DELIVERY ROAD & CLICKABLE PILLAR BAR */}
       <DeliveryRoadTransition />
 
+      {/* 2.5 ONLINE DELIVERY & LOCATIONS HIGHLIGHT (Above Our Specialties) */}
+      <section className="relative overflow-hidden py-10 sm:py-14 border-b border-[#E7DAC8]/70 bg-gradient-to-b from-[#FAF6F0] to-[#F5EDE2]/55">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          {/* Left Side: Transparent Kwality Delivery Rider & Locations Illustration */}
+          <ScrollReveal
+            direction="left"
+            className="lg:col-span-6 flex items-center justify-center"
+          >
+            <Link
+              href="/order"
+              aria-label="Order online from Kwality Bakersfield"
+              className="block w-full max-w-xl group"
+            >
+              <img
+                src="/images/kwality-delivery-feature.png"
+                alt="Kwality Indian Cuisine & Ice Cream — Bakersfield Delivery & Order Online"
+                className="w-full h-auto object-contain drop-shadow-[0_18px_36px_rgba(36,25,24,0.14)] group-hover:scale-[1.02] transition-transform duration-500"
+              />
+            </Link>
+          </ScrollReveal>
+
+          {/* Right Side: Detailed Copy & Online Ordering Details */}
+          <ScrollReveal
+            direction="right"
+            delayMs={90}
+            className="lg:col-span-6 space-y-5 text-center lg:text-left"
+          >
+            <span className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.22em] font-semibold text-[#A81820]">
+              Fast Local Delivery &amp; Easy Pickup
+            </span>
+            <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#241918] leading-tight">
+              Fresh From Our Bakersfield Kitchens Straight to Your Door
+            </h2>
+            <p className="text-sm sm:text-base text-[#5C4B47] leading-relaxed">
+              Craving sizzling tandoori classics, slow-simmered North Indian
+              curries, crispy dosas, or hand-churned artisanal ice cream? Order
+              online directly from Kwality and customize spice levels, fresh
+              naan pairings, and family-size portions in seconds.
+            </p>
+            <p className="text-xs sm:text-sm text-[#6C5B57] leading-relaxed">
+              Prepared fresh to order across both of our Bakersfield locations
+              and packed with care—so savory dishes stay piping hot while kulfi
+              and royal falooda arrive chilled and ready to enjoy.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-left">
+              <div className="rounded-xl bg-white/85 border border-[#E7DAC8] p-3.5 shadow-xs flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-[#A81820] shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-bold text-[#241918]">
+                    California Ave Branch
+                  </p>
+                  <p className="text-[11px] text-[#6C5B57]">
+                    5625 California Ave Ste. 200 · (661) 447-4088
+                  </p>
+                </div>
+              </div>
+              <div className="rounded-xl bg-white/85 border border-[#E7DAC8] p-3.5 shadow-xs flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-[#A81820] shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-bold text-[#241918]">
+                    Panama Lane Branch
+                  </p>
+                  <p className="text-[11px] text-[#6C5B57]">
+                    3541 Panama Ln #100 · (661) 501-1317
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-3">
+              <Link
+                href="/order"
+                className="inline-flex items-center gap-2 rounded-full bg-[#A81820] hover:bg-[#881219] text-white px-7 py-3 text-sm font-semibold shadow-md transition"
+              >
+                <span>Order Online Now</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                href="/menu"
+                className="inline-flex items-center justify-center rounded-full border border-[#A81820] text-[#A81820] hover:bg-[#A81820] hover:text-white px-6 py-3 text-sm font-semibold transition"
+              >
+                Browse Full Menu
+              </Link>
+            </div>
+          </ScrollReveal>
+        </div>
+      </section>
+
       {/* 3. OUR SPECIALTIES + CURVED DELIVERY BANNER */}
       <section className="relative overflow-hidden bg-transparent">
         {/* Subtle decorative architectural silhouette background */}
