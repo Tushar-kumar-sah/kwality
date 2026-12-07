@@ -79,7 +79,7 @@ export default function HomePage() {
       </section>
 
       {/* 2. FULL-WIDTH 4-PILLAR SERVICE BAR */}
-      <section className="w-full bg-[#FDFBF7]/80 backdrop-blur-xs border-b border-[#EDE4D8]">
+      <section className="w-full bg-[#FDFBF7] border-b border-[#EDE4D8]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-0 md:divide-x md:divide-[#EADFD2]">
             {[
@@ -87,35 +87,40 @@ export default function HomePage() {
                 icon: Utensils,
                 title: "Dine-In",
                 desc: "Enjoy a comfortable dining experience",
+                href: "/dine-in",
               },
               {
                 icon: ShoppingBag,
                 title: "Takeout",
                 desc: "Order ahead & pick up easily",
+                href: "/takeout",
               },
               {
                 icon: Truck,
                 title: "Delivery",
                 desc: "Get your favorites delivered to your door",
+                href: "/delivery",
               },
               {
                 icon: Sparkles,
                 title: "Catering",
                 desc: "Perfect for parties & special events",
+                href: "/catering",
               },
             ].map((item) => (
-              <div
+              <Link
                 key={item.title}
-                className="flex flex-col items-center justify-center text-center px-3 md:px-6"
+                href={item.href}
+                className="group flex flex-col items-center justify-center text-center px-3 md:px-6 py-2 rounded-xl hover:bg-[#FAF6F0] transition"
               >
-                <item.icon className="w-6 h-6 text-[#A81820] mb-2 stroke-[1.6]" />
-                <h3 className="font-serif font-bold text-sm text-[#241918]">
+                <item.icon className="w-6 h-6 text-[#A81820] mb-2 stroke-[1.6] group-hover:scale-110 transition-transform" />
+                <h3 className="font-serif font-bold text-sm text-[#241918] group-hover:text-[#A81820] transition-colors">
                   {item.title}
                 </h3>
                 <p className="text-[11px] text-[#6C5B57] mt-1 leading-snug max-w-[175px]">
                   {item.desc}
                 </p>
-              </div>
+              </Link>
             ))}
           </div>
         </div>

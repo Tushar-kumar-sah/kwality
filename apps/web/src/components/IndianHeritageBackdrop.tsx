@@ -3,19 +3,19 @@
 import React, { useEffect, useState } from "react";
 
 const LEFT_MONUMENTS = [
-  { src: "/images/sketch-india-gate.png", top: "14%", width: "w-28 xl:w-36 2xl:w-44", factor: 0.05 },
-  { src: "/images/sketch-lotus-temple.png", top: "32%", width: "w-28 xl:w-36 2xl:w-44", factor: 0.08 },
-  { src: "/images/sketch-taj-mahal.png", top: "50%", width: "w-32 xl:w-40 2xl:w-48", factor: 0.06 },
-  { src: "/images/sketch-qutub-minar.png", top: "68%", width: "w-20 xl:w-28 2xl:w-32", factor: 0.07 },
-  { src: "/images/sketch-india-gate.png", top: "86%", width: "w-28 xl:w-36 2xl:w-44", factor: 0.04 },
+  { src: "/images/sketch-india-gate.png", top: "21%", width: "w-28 xl:w-36 2xl:w-44", factor: 0.04 },
+  { src: "/images/sketch-lotus-temple.png", top: "37%", width: "w-28 xl:w-36 2xl:w-44", factor: 0.06 },
+  { src: "/images/sketch-taj-mahal.png", top: "53%", width: "w-32 xl:w-40 2xl:w-48", factor: 0.05 },
+  { src: "/images/sketch-qutub-minar.png", top: "69%", width: "w-20 xl:w-28 2xl:w-32", factor: 0.06 },
+  { src: "/images/sketch-india-gate.png", top: "85%", width: "w-28 xl:w-36 2xl:w-44", factor: 0.03 },
 ];
 
 const RIGHT_MONUMENTS = [
-  { src: "/images/sketch-taj-mahal.png", top: "16%", width: "w-32 xl:w-40 2xl:w-48", factor: 0.06 },
-  { src: "/images/sketch-qutub-minar.png", top: "33%", width: "w-20 xl:w-28 2xl:w-32", factor: 0.08 },
-  { src: "/images/sketch-india-gate.png", top: "52%", width: "w-28 xl:w-36 2xl:w-44", factor: 0.05 },
-  { src: "/images/sketch-lotus-temple.png", top: "70%", width: "w-28 xl:w-36 2xl:w-44", factor: 0.07 },
-  { src: "/images/sketch-taj-mahal.png", top: "88%", width: "w-32 xl:w-40 2xl:w-48", factor: 0.04 },
+  { src: "/images/sketch-taj-mahal.png", top: "21%", width: "w-32 xl:w-40 2xl:w-48", factor: 0.04 },
+  { src: "/images/sketch-qutub-minar.png", top: "37%", width: "w-20 xl:w-28 2xl:w-32", factor: 0.06 },
+  { src: "/images/sketch-india-gate.png", top: "53%", width: "w-28 xl:w-36 2xl:w-44", factor: 0.05 },
+  { src: "/images/sketch-lotus-temple.png", top: "69%", width: "w-28 xl:w-36 2xl:w-44", factor: 0.06 },
+  { src: "/images/sketch-taj-mahal.png", top: "85%", width: "w-32 xl:w-40 2xl:w-48", factor: 0.03 },
 ];
 
 export function IndianHeritageBackdrop() {

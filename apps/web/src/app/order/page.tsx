@@ -27,6 +27,7 @@ const TRACKING_STEPS = [
 function OrderContent() {
   const searchParams = useSearchParams();
   const branchParam = searchParams.get("branch") as BranchId | null;
+  const typeParam = searchParams.get("type");
 
   const {
     branchId,
@@ -45,7 +46,10 @@ function OrderContent() {
     ) {
       setBranchId(branchParam);
     }
-  }, [branchParam, setBranchId]);
+    if (typeParam === "PICKUP" || typeParam === "DELIVERY") {
+      setOrderType(typeParam);
+    }
+  }, [branchParam, typeParam, setBranchId, setOrderType]);
 
   const branch =
     INITIAL_DB.branches.find((b) => b.id === branchId) ?? INITIAL_DB.branches[0];
