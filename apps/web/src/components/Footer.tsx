@@ -94,8 +94,23 @@ export function Footer() {
         </div>
       </div>
 
-      <div className="border-t border-white/10 py-4 px-4 text-center text-xs text-[#F5EDE2]/65">
-        © {new Date().getFullYear()} Kwality Indian Cuisine & Ice Cream — Bakersfield, CA. All rights reserved.
+      <div className="border-t border-white/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:pr-44 2xl:pr-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#F5EDE2]/65">
+          <span className="text-center sm:text-left">
+            © {new Date().getFullYear()} Kwality Indian Cuisine &amp; Ice Cream — Bakersfield, CA. All rights reserved.
+          </span>
+          <span className="text-center sm:text-right">
+            Powered by{" "}
+            <a
+              href="https://risings.digital/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold tracking-wide text-[#C9A24D] hover:text-white underline-offset-4 hover:underline transition"
+            >
+              RISINGS DIGITAL
+            </a>
+          </span>
+        </div>
       </div>
     </footer>
   );
