@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { Award, Heart, Sparkles } from "lucide-react";
 import { AboutHero } from "@/components/AboutHero";
+import { AboutGalleryShowcase } from "@/components/AboutGalleryShowcase";
 import { ScrollReveal } from "@/components/ScrollReveal";
 
 export default function AboutPage() {
@@ -37,15 +38,23 @@ export default function AboutPage() {
             </ScrollReveal>
           ))}
         </div>
+      </div>
 
-        <div className="text-center">
-          <Link
-            href="/menu"
-            className="inline-block rounded-full bg-[#A81820] text-white px-7 py-3 text-sm font-semibold hover:bg-[#881219] transition"
-          >
-            Explore Our Menu
-          </Link>
-        </div>
+      <AboutGalleryShowcase />
+
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 pb-14 text-center flex flex-wrap items-center justify-center gap-4">
+        <Link
+          href="/menu"
+          className="inline-block rounded-full bg-[#A81820] text-white px-7 py-3 text-sm font-semibold hover:bg-[#881219] transition shadow-md"
+        >
+          Explore Our Menu
+        </Link>
+        <Link
+          href="/locations"
+          className="inline-block rounded-full border border-[#A81820] text-[#A81820] px-7 py-3 text-sm font-semibold hover:bg-[#A81820] hover:text-white transition"
+        >
+          Visit Our Locations
+        </Link>
       </div>
     </div>
   );
