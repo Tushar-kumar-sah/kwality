@@ -15,7 +15,7 @@ export function Footer() {
           </p>
           <div className="mt-5 flex items-center gap-3">
             <a
-              href="https://instagram.com"
+              href="https://www.instagram.com/kwality_indian_cuisine?avpt=djRhcTNzN2YzMWtq"
               target="_blank"
               rel="noreferrer"
               aria-label="Kwality Instagram"
@@ -24,7 +24,7 @@ export function Footer() {
               <Instagram className="w-4 h-4" />
             </a>
             <a
-              href="https://facebook.com"
+              href="https://www.facebook.com/share/1CfwzCDbdS/"
               target="_blank"
               rel="noreferrer"
               aria-label="Kwality Facebook"
