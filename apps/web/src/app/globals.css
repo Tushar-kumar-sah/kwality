@@ -64,3 +64,161 @@ h3, h4 {
 .animate-scooter-drive {
   animation: kwalityScooterDrive 16s linear infinite;
 }
+
+@keyframes kwalityMarquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-kwality-marquee {
+  animation: kwalityMarquee 24s linear infinite;
+}
+
+@keyframes kwalityFloatSlow {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(4deg);
+  }
+}
+
+.animate-float-slow {
+  animation: kwalityFloatSlow 5s ease-in-out infinite;
+}
+
+@keyframes kwalityDishInNext {
+  0% {
+    opacity: 0;
+    transform: translate3d(180px, 18px, 0) scale(0.68) rotate(10deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes kwalityDishOutNext {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-180px, 18px, 0) scale(0.68) rotate(-10deg);
+  }
+}
+
+@keyframes kwalityDishInPrev {
+  0% {
+    opacity: 0;
+    transform: translate3d(-180px, 18px, 0) scale(0.68) rotate(-10deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes kwalityDishOutPrev {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(180px, 18px, 0) scale(0.68) rotate(10deg);
+  }
+}
+
+@keyframes kwalityTextInNext {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 32px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes kwalityTextOutNext {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -32px, 0);
+  }
+}
+
+@keyframes kwalityTextInPrev {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -32px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes kwalityTextOutPrev {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 32px, 0);
+  }
+}
+
+@keyframes kwalityWatermarkInNext {
+  0% {
+    opacity: 0;
+    transform: translate3d(96px, 0, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes kwalityWatermarkOutNext {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-96px, 0, 0) scale(0.96);
+  }
+}
+
+@keyframes kwalityWatermarkInPrev {
+  0% {
+    opacity: 0;
+    transform: translate3d(-96px, 0, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes kwalityWatermarkOutPrev {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(96px, 0, 0) scale(0.96);
+  }
+}

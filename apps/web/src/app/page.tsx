@@ -5,18 +5,18 @@ import {
   MapPin,
   Phone,
   Clock,
-  Star,
   ExternalLink,
 } from "lucide-react";
 import { INITIAL_DB } from "@kwality/shared";
-import { DishCard } from "@/components/DishCard";
 import { HeroVideo } from "@/components/HeroVideo";
 import { KitchenStoryVideo } from "@/components/KitchenStoryVideo";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { DeliveryRoadTransition } from "@/components/DeliveryRoadTransition";
+import { KineticPlateShowcase } from "@/components/KineticPlateShowcase";
+import { KineticReviewsSection } from "@/components/KineticReviewsSection";
+import { SpecialtiesStage } from "@/components/SpecialtiesStage";
 
 export default function HomePage() {
-  const popularDishes = INITIAL_DB.menuItems.filter((m) => m.popular).slice(0, 6);
   const specials = INITIAL_DB.menuItems.filter((m) => m.special);
 
   return (
@@ -109,62 +109,9 @@ export default function HomePage() {
             </div>
           </ScrollReveal>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {[
-              {
-                title: "Indian Cuisine",
-                subtitle: "Traditional & authentic dishes",
-                img: "/images/curry-naan.jpg",
-                href: "/menu?category=North+Indian",
-              },
-              {
-                title: "Ice Creams",
-                subtitle: "A wide range of classic flavors",
-                img: "/images/ice-cream-showcase.jpg",
-                href: "/ice-cream",
-              },
-              {
-                title: "Snacks & Chaats",
-                subtitle: "Street-style favorites",
-                img: "/images/chaat-samosa.jpg",
-                href: "/menu?category=Snacks+%26+Chaats",
-              },
-              {
-                title: "South Indian",
-                subtitle: "Dosas, Idli, Vada & more",
-                img: "/images/masala-dosa.jpg",
-                href: "/menu?category=South+Indian",
-              },
-            ].map((cat, idx) => (
-              <ScrollReveal key={cat.title} delayMs={idx * 90}>
-                <Link
-                  href={cat.href}
-                  className="block group rounded-2xl bg-white border border-[#E7DAC8] overflow-hidden shadow-sm hover:shadow-xl transition-all p-2.5"
-                >
-                  <div className="h-40 rounded-xl overflow-hidden">
-                    <img
-                      src={cat.img}
-                      alt={cat.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  </div>
-                  <div className="pt-3 pb-1 px-1.5 flex items-center justify-between gap-2">
-                    <div>
-                      <h3 className="font-serif text-base font-bold text-[#241918]">
-                        {cat.title}
-                      </h3>
-                      <p className="text-[11px] text-[#6C5B57] mt-0.5">
-                        {cat.subtitle}
-                      </p>
-                    </div>
-                    <span className="w-7 h-7 rounded-full bg-[#7A1219] group-hover:bg-[#A81820] text-white flex items-center justify-center shrink-0 group-hover:translate-x-0.5 transition">
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </span>
-                  </div>
-                </Link>
-              </ScrollReveal>
-            ))}
-          </div>
+          <ScrollReveal delayMs={80}>
+            <SpecialtiesStage />
+          </ScrollReveal>
         </div>
 
         {/* Sweeping curved gold-rimmed Burgundy Delivery Partners Banner */}
@@ -242,44 +189,25 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. POPULAR & SIGNATURE DISHES */}
-      <section className="bg-[#F5EDE2]/25 border-y border-[#E7DAC8] py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <ScrollReveal>
-            <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
-              <div>
-                <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
-                  Guest Favorites
-                </span>
-                <h2 className="mt-1 font-serif text-3xl sm:text-4xl font-bold text-[#241918]">
-                  Popular &amp; Signature Dishes
-                </h2>
-              </div>
-              <Link
-                href="/menu"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#A81820] hover:underline"
-              >
-                <span>Explore Full Menu</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          </ScrollReveal>
+      {/* 4. KINETIC SCROLLING PLATE SHOWCASE */}
+      <KineticPlateShowcase />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {popularDishes.map((dish, idx) => (
-              <ScrollReveal key={dish.id} delayMs={(idx % 3) * 90}>
-                <DishCard item={dish} />
-              </ScrollReveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 5. TODAY'S SPECIALS & PROMOTIONS */}
+      {/* 5. TODAY'S SPECIALS & PROMOTIONS WITH KINETIC MARQUEE */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16">
         <ScrollReveal>
           <div className="rounded-3xl bg-gradient-to-br from-[#5E0D16] to-[#3D070D] text-white p-8 sm:p-12 shadow-xl relative overflow-hidden">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+            {/* Kinetic Scrolling Watermark Typography */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none select-none absolute inset-x-0 top-1/2 -translate-y-1/2 whitespace-nowrap overflow-hidden opacity-[0.07]"
+            >
+              <div className="inline-flex gap-10 font-serif text-6xl sm:text-8xl font-extrabold tracking-widest uppercase animate-kwality-marquee">
+                <span>KWALITY • TANDOORI • KULFI • BIRYANI • DOSA •</span>
+                <span>KWALITY • TANDOORI • KULFI • BIRYANI • DOSA •</span>
+              </div>
+            </div>
+
+            <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
               <div className="max-w-xl">
                 <span className="inline-block rounded-full bg-[#C9A24D] text-[#3D070D] px-3 py-1 text-xs font-bold uppercase tracking-wider">
                   Today&apos;s Promo • Code: KWALITY10
@@ -456,59 +384,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 8. CUSTOMER REVIEWS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16">
-        <ScrollReveal>
-          <div className="text-center mb-10">
-            <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
-              Loved By Bakersfield
-            </span>
-            <h2 className="mt-2 font-serif text-3xl font-bold text-[#241918]">
-              Guest Reviews
-            </h2>
-          </div>
-        </ScrollReveal>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {[
-            {
-              name: "Simran K.",
-              branch: "California Avenue",
-              quote:
-                "Best Paneer Butter Masala and garlic naan in Bakersfield, and finishing dinner with Rose Pistachio ice cream is unbeatable.",
-            },
-            {
-              name: "David R.",
-              branch: "Panama Lane",
-              quote:
-                "Crispy Masala Dosa and Royal Kulfi Falooda are phenomenal. Online pickup ordering is super fast and always accurate.",
-            },
-            {
-              name: "Neha M.",
-              branch: "Catering Client",
-              quote:
-                "Kwality catered our 200-guest engagement party—live chaat station and mango ice cream had everyone asking for seconds!",
-            },
-          ].map((rev, idx) => (
-            <ScrollReveal key={rev.name} delayMs={idx * 100}>
-              <div className="h-full rounded-2xl bg-white border border-[#E7DAC8] p-6 shadow-xs">
-                <div className="flex items-center gap-1 text-[#C9A24D] mb-3">
-                  {[...Array(5)].map((_, sIdx) => (
-                    <Star key={sIdx} className="w-4 h-4 fill-[#C9A24D]" />
-                  ))}
-                </div>
-                <p className="text-sm text-[#241918] leading-relaxed italic">
-                  &ldquo;{rev.quote}&rdquo;
-                </p>
-                <div className="mt-4 pt-3 border-t border-[#F5EDE2] text-xs">
-                  <strong className="text-[#241918]">{rev.name}</strong>
-                  <span className="text-[#6C5B57]"> • {rev.branch}</span>
-                </div>
-              </div>
-            </ScrollReveal>
-          ))}
-        </div>
-      </section>
+      {/* 8. KINETIC ROTATING DISH & INTERACTIVE GUEST REVIEWS */}
+      <KineticReviewsSection />
     </div>
   );
 }
