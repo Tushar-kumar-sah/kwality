@@ -93,7 +93,7 @@ export const INITIAL_DB: KwalityDatabase = {
       supportsSpiceLevel: true,
       popular: true,
       special: true,
-      image: "/images/curry-naan.jpg",
+      image: "/images/butter-chicken.jpg",
       variations: [
         { id: "reg", name: "Regular (16 oz)", priceDelta: 0 },
         { id: "lg", name: "Family Size (32 oz)", priceDelta: 9.0 },
@@ -161,7 +161,7 @@ export const INITIAL_DB: KwalityDatabase = {
       isVegetarian: false,
       supportsSpiceLevel: true,
       special: true,
-      image: "/images/curry-naan.jpg",
+      image: "/images/tandoori-chicken.jpg",
       variations: [
         { id: "half", name: "Half (4 pcs)", priceDelta: 0 },
         { id: "full", name: "Full (8 pcs)", priceDelta: 12.0 },
@@ -194,7 +194,7 @@ export const INITIAL_DB: KwalityDatabase = {
       section: "indian",
       isVegetarian: true,
       supportsSpiceLevel: true,
-      image: "/images/chaat-samosa.jpg",
+      image: "/images/paneer-pakora.jpg",
       availableBranches: ["california-ave", "panama-ln"],
     },
     {
@@ -207,7 +207,7 @@ export const INITIAL_DB: KwalityDatabase = {
       section: "indian",
       isVegetarian: true,
       supportsSpiceLevel: true,
-      image: "/images/chaat-samosa.jpg",
+      image: "/images/chole-bhature.jpg",
       addons: [{ id: "extra-bhatura", name: "Extra Bhatura (1 pc)", price: 2.99 }],
       availableBranches: ["california-ave", "panama-ln"],
     },
@@ -223,7 +223,7 @@ export const INITIAL_DB: KwalityDatabase = {
       supportsSpiceLevel: false,
       popular: true,
       special: true,
-      image: "/images/ice-cream-showcase.jpg",
+      image: "/images/rose-pistachio-ice-cream.jpg",
       variations: [
         { id: "single", name: "Single Scoop", priceDelta: 0 },
         { id: "double", name: "Double Scoop", priceDelta: 3.0 },
@@ -246,7 +246,7 @@ export const INITIAL_DB: KwalityDatabase = {
       isVegetarian: true,
       supportsSpiceLevel: false,
       popular: true,
-      image: "/images/ice-cream-showcase.jpg",
+      image: "/images/alphonso-mango-ice-cream.jpg",
       variations: [
         { id: "single", name: "Single Scoop", priceDelta: 0 },
         { id: "double", name: "Double Scoop", priceDelta: 3.0 },
@@ -266,7 +266,7 @@ export const INITIAL_DB: KwalityDatabase = {
       isVegetarian: true,
       supportsSpiceLevel: false,
       popular: true,
-      image: "/images/ice-cream-showcase.jpg",
+      image: "/images/kesar-pista-kulfi.jpg",
       variations: [
         { id: "stick", name: "Classic Stick", priceDelta: 0 },
         { id: "matka", name: "Clay Matka Pot", priceDelta: 1.5 },
@@ -298,7 +298,7 @@ export const INITIAL_DB: KwalityDatabase = {
       section: "ice-cream",
       isVegetarian: true,
       supportsSpiceLevel: false,
-      image: "/images/ice-cream-showcase.jpg",
+      image: "/images/gulab-jamun-sundae.jpg",
       availableBranches: ["california-ave", "panama-ln"],
     },
     {
@@ -311,7 +311,7 @@ export const INITIAL_DB: KwalityDatabase = {
       section: "indian",
       isVegetarian: true,
       supportsSpiceLevel: false,
-      image: "/images/ice-cream-showcase.jpg",
+      image: "/images/mango-lassi.jpg",
       availableBranches: ["california-ave", "panama-ln"],
     },
   ],

@@ -66,6 +66,7 @@ interface StageState {
 
 const EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 const TRANSITION_MS = 650;
+const AUTOPLAY_MS = 3500;
 
 function SpecialtyPlate({
   item,
@@ -162,7 +163,6 @@ export function SpecialtiesStage() {
     dir: 1,
     stepId: 0,
   });
-  const [paused, setPaused] = useState(false);
   const cleanupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const transitionTo = useCallback((nextIdx: number, dir: 1 | -1) => {
@@ -191,24 +191,12 @@ export function SpecialtiesStage() {
   }, []);
 
   useEffect(() => {
-    if (paused) return;
-    const id = setInterval(() => {
-      setStage((curr) => {
-        const nextIdx = (curr.active + 1) % SPECIALTIES.length;
-        if (cleanupTimerRef.current) clearTimeout(cleanupTimerRef.current);
-        cleanupTimerRef.current = setTimeout(() => {
-          setStage((s) => ({ ...s, prev: null }));
-        }, TRANSITION_MS + 40);
-        return {
-          active: nextIdx,
-          prev: curr.active,
-          dir: 1,
-          stepId: curr.stepId + 1,
-        };
-      });
-    }, 4500);
-    return () => clearInterval(id);
-  }, [paused, stage.stepId]);
+    const id = setTimeout(() => {
+      const nextIdx = (stage.active + 1) % SPECIALTIES.length;
+      transitionTo(nextIdx, 1);
+    }, AUTOPLAY_MS);
+    return () => clearTimeout(id);
+  }, [stage.active, stage.stepId, transitionTo]);
 
   const handlePrev = () => {
     const nextIdx = (stage.active - 1 + SPECIALTIES.length) % SPECIALTIES.length;
@@ -232,8 +220,6 @@ export function SpecialtiesStage() {
 
   return (
     <div
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
       style={{
         backgroundColor: current.bgColor,
         transition: `background-color 700ms ${EASING}`,
@@ -435,6 +421,40 @@ export function SpecialtiesStage() {
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Auto-Slide Progress Track */}
+      <div className="relative z-10 mt-2 grid grid-cols-4 gap-2 max-w-xs sm:max-w-sm">
+        {SPECIALTIES.map((sp, idx) => {
+          const isCurrent = idx === stage.active;
+          const isPast = idx < stage.active;
+          return (
+            <button
+              key={sp.id + "-prog"}
+              type="button"
+              onClick={() => handleSelect(idx)}
+              aria-label={`Jump to ${sp.title}`}
+              className="h-1 rounded-full bg-white/20 overflow-hidden cursor-pointer"
+            >
+              {isCurrent ? (
+                <div
+                  key={`prog-fill-${stage.stepId}`}
+                  style={{
+                    animation: `kwalitySlideProgress ${AUTOPLAY_MS}ms linear both`,
+                    transformOrigin: "left center",
+                  }}
+                  className="h-full w-full bg-white rounded-full"
+                />
+              ) : (
+                <div
+                  className={`h-full rounded-full ${
+                    isPast ? "w-full bg-white/60" : "w-0"
+                  }`}
+                />
+              )}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

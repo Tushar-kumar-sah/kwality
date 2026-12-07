@@ -222,3 +222,56 @@ h3, h4 {
     transform: translate3d(96px, 0, 0) scale(0.96);
   }
 }
+
+@keyframes kwalitySlideProgress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes kwalityReelPlateInNext {
+  0% {
+    opacity: 0.25;
+    transform: translate3d(220px, 8px, 0) scale(0.72) rotate(18deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes kwalityReelPlateOutNext {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0.2;
+    transform: translate3d(-220px, 8px, 0) scale(0.72) rotate(-18deg);
+  }
+}
+
+@keyframes kwalityReelPlateInPrev {
+  0% {
+    opacity: 0.25;
+    transform: translate3d(-220px, 8px, 0) scale(0.72) rotate(-18deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes kwalityReelPlateOutPrev {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0.2;
+    transform: translate3d(220px, 8px, 0) scale(0.72) rotate(18deg);
+  }
+}
