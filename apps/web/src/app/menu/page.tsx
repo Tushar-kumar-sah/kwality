@@ -14,59 +14,81 @@ import { useCart } from "@/context/CartContext";
 
 const EDITORIAL_SECTIONS: MenuSectionMeta[] = [
   {
-    id: "starters-chaats",
+    id: "starters",
     number: "01",
-    eyebrow: "Appetizers & Street Chaats",
-    headline: "Crisp Starters & Tangy Delhi Chaats.",
+    eyebrow: "Starters",
+    headline: "Samosas, Chaats, Wraps, Parathas & Noodles.",
     subline:
-      "Hand-folded samosas, yogurt, tamarind glaze, and spiced chickpea bites crafted to awaken every palate.",
-    watermark: "CHAATS & STARTERS",
-    categories: ["Appetizers", "Snacks & Chaats"],
+      "17 crowd-pleasing starters crafted fresh — from Choley Bhature & Amritsari Kulcha to Paneer Wrap & Hakka Noodles.",
+    watermark: "STARTERS",
+    categories: ["Starters"],
     theme: "ivory",
   },
   {
-    id: "north-indian-tandoor",
+    id: "main-veg",
     number: "02",
-    eyebrow: "North Indian, Curries & Tandoori",
-    headline: "Slow-Simmered Gravies & Charcoal Fire.",
+    eyebrow: "Main Veg Course",
+    headline: "Signature Dal, Paneer Curries & Veg Platters.",
     subline:
-      "Rich tomato-cashew sauces, fenugreek-scented butter, and clay-oven tandoori finished with fresh cilantro.",
-    watermark: "THE CROWN CURRIES",
-    categories: ["North Indian", "Curries", "Tandoori"],
+      "Velvety Dal Makhani, Saag & Shahi Paneer, Makki Roti & Saag, Veg Biryani & Combos available in 16oz & 32oz.",
+    watermark: "MAIN VEG COURSE",
+    categories: ["Main Veg Course"],
     theme: "crimson-noir",
   },
   {
-    id: "biryani-south",
+    id: "main-non-veg",
     number: "03",
-    eyebrow: "Biryani & South Indian",
-    headline: "Saffron Dum Rice & Crispy Dosas.",
+    eyebrow: "Main Non-Veg",
+    headline: "Butter Chicken, Goat Curry & Dum Biryani.",
     subline:
-      "Long-grain aged basmati layered with caramelized onions and mint alongside golden fermented rice crepes.",
-    watermark: "DUM & DOSAS",
-    categories: ["Biryani", "South Indian"],
+      "Char-grilled Chicken Tikka Masala, rich Butter Chicken, Goat Curry Masala, Biryani & Combos in 16oz & 32oz.",
+    watermark: "MAIN NON-VEG",
+    categories: ["Main Non-Veg"],
+    theme: "terracotta-clay",
+  },
+  {
+    id: "south-indian",
+    number: "04",
+    eyebrow: "South Indian",
+    headline: "Golden Crispy Dosas & Temple Spices.",
+    subline:
+      "Fermented rice & lentil crepes filled with spiced potato masala, served hot with sambar and coconut chutney.",
+    watermark: "SOUTH INDIAN",
+    categories: ["South Indian"],
+    theme: "cardamom-forest",
+  },
+  {
+    id: "breads-rice-sides",
+    number: "05",
+    eyebrow: "Breads, Rice & Accompaniments",
+    headline: "Tandoor Naan, Makki Roti, Basmati Rice & Raita.",
+    subline:
+      "Fresh Tava & Tandoori Roti, Garlic Naan, Methi Paratha, Steamed Basmati, Pulao Rice, Plain Yogurt & Raita.",
+    watermark: "BREADS & SIDES",
+    categories: ["Breads", "Rice", "Accompaniments"],
     theme: "saffron-roast",
   },
   {
-    id: "creamery-kulfi",
-    number: "04",
-    eyebrow: "Ice Creams, Kulfi & Falooda",
-    headline: "Artisanal Creamery Crafted Since 1990.",
+    id: "desserts-creamery",
+    number: "06",
+    eyebrow: "Desserts, Ice Creams & Kulfi",
+    headline: "Gulab Jamun, Gajrela, Kheer & Artisanal Creamery.",
     subline:
-      "Small-batch Rose Pistachio, Alphonso Mango, cardamom-infused malai kulfi, and royal rose falooda.",
-    watermark: "KWALITY CREAMERY",
-    categories: ["Ice Creams", "Kulfi", "Falooda"],
+      "Warm classic sweets paired with hand-churned Rose Pistachio ice cream, Malai Kulfi & Royal Kulfi Falooda.",
+    watermark: "SWEETS & CREAMERY",
+    categories: ["Desserts", "Ice Creams", "Kulfi", "Falooda"],
     theme: "burgundy",
   },
   {
-    id: "sweets-beverages",
-    number: "05",
-    eyebrow: "Desserts & Beverages",
-    headline: "Warm Heritage Sweets & Chilled Classics.",
+    id: "drinks",
+    number: "07",
+    eyebrow: "Drinks",
+    headline: "Punjabi Lassi, Masala Tea & Chilled Refreshments.",
     subline:
-      "Golden syrupy gulab jamun paired with artisanal ice cream and velvety Alphonso mango lassi.",
-    watermark: "SWEETS & LASSI",
-    categories: ["Desserts", "Beverages"],
-    theme: "pistachio-cream",
+      "Velvety Mango, Sweet & Salted Lassi, cardamom-ginger Masala Tea, Limca, Thums Up & cold sodas.",
+    watermark: "DRINKS & CHAI",
+    categories: ["Drinks"],
+    theme: "mango-spice",
   },
 ];
 
@@ -277,11 +299,12 @@ function MenuContent() {
                     Jump to:
                   </span>
                   {[
-                    { id: "starters-chaats", label: "Starters" },
-                    { id: "north-indian-tandoor", label: "Curries & Tandoor" },
-                    { id: "biryani-south", label: "Biryani & Dosas" },
-                    { id: "creamery-kulfi", label: "Ice Cream & Kulfi" },
-                    { id: "sweets-beverages", label: "Sweets & Drinks" },
+                    { id: "starters", label: "Starters" },
+                    { id: "main-veg", label: "Main Veg" },
+                    { id: "main-non-veg", label: "Non-Veg" },
+                    { id: "breads-rice-sides", label: "Breads & Sides" },
+                    { id: "desserts-creamery", label: "Desserts" },
+                    { id: "drinks", label: "Drinks" },
                   ].map((sec) => (
                     <a
                       key={sec.id}

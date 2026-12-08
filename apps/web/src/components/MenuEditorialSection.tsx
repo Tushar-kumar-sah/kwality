@@ -259,13 +259,29 @@ export const CATEGORY_THEME_META: Record<
   string,
   Omit<MenuSectionMeta, "id" | "number" | "categories">
 > = {
-  "North Indian": {
-    eyebrow: "North Indian",
-    headline: "Royal Mughlai & Punjabi Heritage.",
+  Starters: {
+    eyebrow: "Starters",
+    headline: "Crisp Samosas, Street Chaats, Wraps & Pakoras.",
     subline:
-      "Slow-simmered gravies, hand-stretched breads, and aromatic whole-spice recipes passed down for generations.",
-    watermark: "NORTH INDIAN",
+      "Crispy Punjabi samosas, chaats, wraps, paratha combos, Hakka noodles & savory starters.",
+    watermark: "STARTERS & CHAATS",
+    theme: "ivory",
+  },
+  "Main Veg Course": {
+    eyebrow: "Main Veg Course",
+    headline: "Slow-Simmered Vegetarian Heritage.",
+    subline:
+      "Creamy Dal Makhani, Shahi & Saag Paneer, Veg Biryani, Makki Roti & Saag, and Veg Combo platters (16oz / 32oz).",
+    watermark: "MAIN VEG COURSE",
     theme: "crimson-noir",
+  },
+  "Main Non-Veg": {
+    eyebrow: "Main Non-Veg",
+    headline: "Rich Curries, Dum Biryani & Clay-Oven Classics.",
+    subline:
+      "Butter Chicken, Chicken Tikka Masala, Goat Curry Masala, Dum Biryani & Non Veg Combo (16oz / 32oz).",
+    watermark: "MAIN NON-VEG",
+    theme: "terracotta-clay",
   },
   "South Indian": {
     eyebrow: "South Indian",
@@ -275,45 +291,37 @@ export const CATEGORY_THEME_META: Record<
     watermark: "SOUTH INDIAN",
     theme: "cardamom-forest",
   },
-  Appetizers: {
-    eyebrow: "Appetizers",
-    headline: "Golden Crispness & Artisanal Starters.",
+  Breads: {
+    eyebrow: "Breads",
+    headline: "Hand-Stretched Naan, Tandoori Roti & Parathas.",
     subline:
-      "Hand-crafted pakoras and savory starters fried light and served piping hot with mint and tamarind chutneys.",
-    watermark: "APPETIZERS",
-    theme: "ivory",
-  },
-  Biryani: {
-    eyebrow: "Biryani",
-    headline: "Royal Saffron Dum Basmati.",
-    subline:
-      "Long-grain aged basmati layered with caramelized onions, mint, and slow-sealed aromatic dum spices.",
-    watermark: "DUM BIRYANI",
+      "Baked fresh to order inside our glowing clay tandoor or hot griddle — from Garlic Naan to Makki Ki Roti.",
+    watermark: "FRESH BREADS",
     theme: "saffron-roast",
   },
-  Curries: {
-    eyebrow: "Curries",
-    headline: "Velvety Slow-Simmered Curries.",
+  Rice: {
+    eyebrow: "Rice",
+    headline: "Steamed Basmati & Vegetable Pulao.",
     subline:
-      "Rich tomato-cashew bases, roasted garlic, and fenugreek butter simmered low for deep warmth.",
-    watermark: "CURRIES",
-    theme: "terracotta-clay",
+      "Fluffy long-grain aged basmati rice and fragrant garden vegetable pulao prepared fresh.",
+    watermark: "AROMATIC RICE",
+    theme: "sand",
   },
-  Tandoori: {
-    eyebrow: "Tandoori",
-    headline: "Charcoal Clay-Oven Perfection.",
+  Accompaniments: {
+    eyebrow: "Accompaniments",
+    headline: "Cool Homemade Dahi & Crisp Cucumber Raita.",
     subline:
-      "24-hour spiced yogurt marinades charred over glowing embers for unmistakable smoky tenderness.",
-    watermark: "TANDOOR FIRE",
+      "Velvety yogurt and cooling garden vegetable raita in 16oz and 32oz portions to balance every spice.",
+    watermark: "ACCOMPANIMENTS",
     theme: "charcoal-ember",
   },
-  "Snacks & Chaats": {
-    eyebrow: "Snacks & Chaats",
-    headline: "Vibrant Delhi Street Chaats.",
+  Desserts: {
+    eyebrow: "Desserts",
+    headline: "Warm Gulab Jamun, Gajrela & Royal Kheer.",
     subline:
-      "Sweet, tangy, spicy, and crunchy textures layered with whipped yogurt, pomegranate, and crispy sev.",
-    watermark: "CHAAT BAZAAR",
-    theme: "sand",
+      "Traditional warm carrot halwa, saffron rice kheer, and syrup-soaked gulab jamun.",
+    watermark: "INDIAN DESSERTS",
+    theme: "honey-champagne",
   },
   "Ice Creams": {
     eyebrow: "Ice Creams",
@@ -339,20 +347,12 @@ export const CATEGORY_THEME_META: Record<
     watermark: "ROYAL FALOODA",
     theme: "burgundy",
   },
-  Desserts: {
-    eyebrow: "Desserts",
-    headline: "Warm Heritage Indian Sweets.",
+  Drinks: {
+    eyebrow: "Drinks",
+    headline: "Chilled Lassis, Masala Tea & Indian Sodas.",
     subline:
-      "Cardamom syrup-soaked gulab jamun paired with chilled creamery scoops for unforgettable contrast.",
-    watermark: "DESSERTS",
-    theme: "honey-champagne",
-  },
-  Beverages: {
-    eyebrow: "Beverages",
-    headline: "Velvety Mango Lassi & Chilled Classics.",
-    subline:
-      "Blended whipped yogurt, Alphonso mango puree, and fragrant spices served frosty cold.",
-    watermark: "BEVERAGES",
+      "Sweet & Mango Lassi, Masala Chaas, ginger-cardamom Masala Tea, Limca, Thums Up & chilled refreshments.",
+    watermark: "DRINKS & LASSI",
     theme: "mango-spice",
   },
 };
