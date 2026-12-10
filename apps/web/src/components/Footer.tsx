@@ -6,7 +6,7 @@ import { KwalityLogo } from "./KwalityLogo";
 export function Footer() {
   return (
     <footer className="bg-[#3D070D] text-[#FAF6F0] border-t border-[#C9A24D]/30">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-10">
         <div>
           <KwalityLogo variant="dark" size="md" />
           <p className="mt-4 text-sm text-[#F5EDE2]/80 leading-relaxed">
@@ -45,6 +45,17 @@ export function Footer() {
             <li><Link href="/order" className="hover:text-[#C9A24D]">Order Online</Link></li>
             <li><Link href="/catering" className="hover:text-[#C9A24D]">Catering & Events</Link></li>
             <li><Link href="/about" className="hover:text-[#C9A24D]">About Kwality</Link></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 className="font-serif text-lg font-semibold text-[#C9A24D] mb-4">
+            Policies &amp; Support
+          </h4>
+          <ul className="space-y-2.5 text-sm text-[#F5EDE2]/85">
+            <li><Link href="/privacy-policy" className="hover:text-[#C9A24D]">Privacy Policy</Link></li>
+            <li><Link href="/terms-and-conditions" className="hover:text-[#C9A24D]">Terms &amp; Conditions</Link></li>
+            <li><Link href="/refund-policy" className="hover:text-[#C9A24D]">Refund / Cancellation Policy</Link></li>
             <li><Link href="/contact" className="hover:text-[#C9A24D]">Contact Us</Link></li>
           </ul>
         </div>
