@@ -1,0 +1,151 @@
+import { NextRequest, NextResponse } from "next/server";
+import type Stripe from "stripe";
+import { prisma } from "@kwality/shared/prisma";
+import {
+  createValidatedOrder,
+  type CheckoutPayload,
+} from "@/lib/orderBuilder";
+import { getStripeClient } from "@/lib/stripe";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = (await req.json()) as CheckoutPayload & {
+      successUrl?: string;
+      cancelUrl?: string;
+    };
+
+    const result = await createValidatedOrder(body, "PENDING");
+    if ("error" in result) {
+      return NextResponse.json(
+        { error: result.error },
+        { status: result.status }
+      );
+    }
+
+    const { order, branch, appliedCoupon, cents } = result;
+    const stripe = getStripeClient();
+
+    const origin =
+      req.headers.get("origin") ||
+      req.nextUrl.origin ||
+      process.env.NEXT_PUBLIC_SITE_URL ||
+      "http://localhost:3000";
+
+    const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] =
+      order.items.map((item) => {
+        const descParts = [item.variation, item.spiceLevel, ...item.addons].filter(
+          Boolean
+        );
+        return {
+          price_data: {
+            currency: "usd",
+            product_data: {
+              name: item.name,
+              ...(descParts.length > 0
+                ? { description: descParts.join(" • ") }
+                : {}),
+            },
+            unit_amount: Math.round(item.unitPrice * 100),
+          },
+          quantity: item.quantity,
+        };
+      });
+
+    if (cents.taxCents > 0) {
+      lineItems.push({
+        price_data: {
+          currency: "usd",
+          product_data: {
+            name: "California Sales Tax (8.25%)",
+          },
+          unit_amount: cents.taxCents,
+        },
+        quantity: 1,
+      });
+    }
+
+    if (cents.deliveryFeeCents > 0) {
+      lineItems.push({
+        price_data: {
+          currency: "usd",
+          product_data: {
+            name: `Local Delivery — ${branch.shortName}`,
+          },
+          unit_amount: cents.deliveryFeeCents,
+        },
+        quantity: 1,
+      });
+    }
+
+    let discounts: Stripe.Checkout.SessionCreateParams.Discount[] | undefined;
+    if (cents.discountCents > 0) {
+      const coupon = await stripe.coupons.create({
+        amount_off: cents.discountCents,
+        currency: "usd",
+        duration: "once",
+        name: appliedCoupon || "Kwality Promo Discount",
+      });
+      discounts = [{ coupon: coupon.id }];
+    }
+
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      line_items: lineItems,
+      ...(discounts ? { discounts } : {}),
+      customer_email:
+        order.customerEmail && order.customerEmail !== "guest@example.com"
+          ? order.customerEmail
+          : undefined,
+      metadata: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        branchId: order.branchId,
+      },
+      payment_intent_data: {
+        metadata: {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          branchId: order.branchId,
+        },
+      },
+      success_url:
+        body.successUrl ||
+        `${origin}/order?session_id={CHECKOUT_SESSION_ID}&order=${encodeURIComponent(
+          order.orderNumber
+        )}`,
+      cancel_url:
+        body.cancelUrl ||
+        `${origin}/order?canceled=1&order=${encodeURIComponent(
+          order.orderNumber
+        )}`,
+    });
+
+    const updatedOrder = await prisma.order.update({
+      where: { id: order.id },
+      data: { paymentIntentId: session.id },
+      include: { items: true },
+    });
+
+    return NextResponse.json(
+      {
+        url: session.url,
+        sessionId: session.id,
+        order: updatedOrder,
+      },
+      { status: 201 }
+    );
+  } catch (err) {
+    console.error("Stripe checkout creation error:", err);
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Could not initialize Stripe checkout session.",
+      },
+      { status: 500 }
+    );
+  }
+}

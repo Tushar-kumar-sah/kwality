@@ -4,6 +4,7 @@
   "scripts": {
     "dev": "pnpm --filter @kwality/web dev",
     "dev:web": "pnpm --filter @kwality/web dev",
+    "dev:mobile": "pnpm --filter @kwality/mobile start",
     "build": "pnpm --filter @kwality/shared exec prisma generate --schema=prisma/schema.prisma && pnpm --filter @kwality/web build",
     "start": "pnpm --filter @kwality/web start"
   },

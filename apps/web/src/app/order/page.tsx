@@ -28,6 +28,8 @@ function OrderContent() {
   const searchParams = useSearchParams();
   const branchParam = searchParams.get("branch") as BranchId | null;
   const typeParam = searchParams.get("type");
+  const sessionIdParam = searchParams.get("session_id");
+  const canceledParam = searchParams.get("canceled");
 
   const {
     branchId,
@@ -63,6 +65,7 @@ function OrderContent() {
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [placing, setPlacing] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -92,6 +95,54 @@ function OrderContent() {
     }
   };
 
+  useEffect(() => {
+    if (canceledParam === "1") {
+      setError(
+        "Stripe Checkout was canceled. Your cart items are still saved so you can try again."
+      );
+      return;
+    }
+    if (!sessionIdParam) return;
+
+    let cancelled = false;
+    setVerifying(true);
+    setError(null);
+    fetch(
+      `/api/checkout/verify?session_id=${encodeURIComponent(sessionIdParam)}`
+    )
+      .then(async (res) => {
+        const data = await res.json();
+        if (cancelled) return;
+        if (!res.ok || !data.order) {
+          setError(data.error || "Could not verify Stripe payment.");
+          return;
+        }
+        setTrackedOrder(data.order);
+        setTrackQuery(data.order.orderNumber);
+        if (data.paid) {
+          setPlacedOrder(data.order);
+          clearCart();
+        } else {
+          setError(
+            "Payment is awaiting Stripe confirmation. Use Track Your Order below to refresh."
+          );
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError("Network error while verifying Stripe payment.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setVerifying(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionIdParam, canceledParam]);
+
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -101,7 +152,8 @@ function OrderContent() {
     }
     setPlacing(true);
     try {
-      const res = await fetch("/api/orders", {
+      const origin = window.location.origin;
+      const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -114,6 +166,8 @@ function OrderContent() {
           scheduledTime,
           couponCode: appliedCoupon,
           notes,
+          successUrl: `${origin}/order?session_id={CHECKOUT_SESSION_ID}`,
+          cancelUrl: `${origin}/order?canceled=1`,
           items: items.map((i) => ({
             menuItemId: i.menuItem.id,
             quantity: i.quantity,
@@ -125,17 +179,14 @@ function OrderContent() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Could not place order.");
+      if (!res.ok || !data.url) {
+        setError(data.error || "Could not initiate Stripe Checkout.");
+        setPlacing(false);
         return;
       }
-      setPlacedOrder(data.order);
-      setTrackedOrder(data.order);
-      setTrackQuery(data.order.orderNumber);
-      clearCart();
+      window.location.href = data.url;
     } catch {
-      setError("Network error while placing order.");
-    } finally {
+      setError("Network error while starting Stripe Checkout.");
       setPlacing(false);
     }
   };
@@ -348,8 +399,9 @@ function OrderContent() {
                 Stripe PaymentIntents.
               </p>
               <div className="rounded-xl border border-[#E7DAC8] bg-[#FAF6F0] p-4 text-xs text-[#241918]">
-                Stripe Checkout Sandbox Ready — submitting places a verified
-                test order directly into the Kwality Admin Dashboard.
+                Encrypted Stripe Checkout — submitting redirects you to
+                Stripe&apos;s secure payment page (Card, Apple Pay, or Google
+                Pay) and updates your order automatically upon confirmation.
               </div>
             </div>
           </div>
@@ -448,12 +500,14 @@ function OrderContent() {
 
               <button
                 type="submit"
-                disabled={placing || items.length === 0}
+                disabled={placing || verifying || items.length === 0}
                 className="w-full rounded-full bg-[#A81820] hover:bg-[#881219] text-white py-3.5 text-sm font-semibold shadow-md transition cursor-pointer disabled:opacity-50"
               >
                 {placing
-                  ? "Processing Payment..."
-                  : `Pay $${total.toFixed(2)} & Place Order`}
+                  ? "Redirecting to Stripe..."
+                  : verifying
+                  ? "Verifying Payment..."
+                  : `Proceed to Stripe Checkout · $${total.toFixed(2)}`}
               </button>
             </div>
           </div>

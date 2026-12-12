@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Kwality Indian Cuisine",
+    "slug": "kwality-indian-cuisine",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/images/kwality-logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#3D070D"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.kwality.bakersfield"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#3D070D",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "package": "com.kwality.bakersfield",
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}
