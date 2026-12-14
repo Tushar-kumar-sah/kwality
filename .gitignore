@@ -5,6 +5,7 @@ node_modules/
 # Next.js
 .next/
 out/
+.prisma/
 
 # Env & local runtime data
 .env
