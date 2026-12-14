@@ -869,6 +869,19 @@ export const INITIAL_DB: KwalityDatabase = {
       ],
       availableBranches: ["california-ave", "panama-ln"],
     },
+    {
+      id: "test-payment-item",
+      name: "Test Payment Item",
+      description:
+        "50 cent ($0.50) menu item for live Stripe payment gateway testing.",
+      price: 0.5,
+      category: "Accompaniments",
+      section: "indian",
+      isVegetarian: true,
+      supportsSpiceLevel: false,
+      image: "/images/og-thumbnail.jpg",
+      availableBranches: ["california-ave", "panama-ln"],
+    },
 
     // ================= DESSERTS & CREAMERY =================
     {
