@@ -2,7 +2,7 @@
 
 import React, { useState, use } from "react";
 import Link from "next/link";
-import { ArrowLeft, Plus, Minus, Heart, Flame, ShoppingBag } from "lucide-react";
+import { ArrowLeft, Plus, Minus, Heart, Flame, ShoppingBag, Check } from "lucide-react";
 import { INITIAL_DB, type SpiceLevel } from "@kwality/shared";
 import { useCart } from "@/context/CartContext";
 
@@ -24,6 +24,7 @@ export default function DishDetailPage({
   const [spiceLevel, setSpiceLevel] = useState<SpiceLevel>("Medium");
   const [quantity, setQuantity] = useState(1);
   const [instructions, setInstructions] = useState("");
+  const [addedToCart, setAddedToCart] = useState(false);
 
   if (!item) {
     return (
@@ -64,13 +65,15 @@ export default function DishDetailPage({
       spiceLevel: item.supportsSpiceLevel ? spiceLevel : undefined,
       specialInstructions: instructions.trim() || undefined,
     });
+    setAddedToCart(true);
+    setTimeout(() => setAddedToCart(false), 1200);
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 animate-menu-section-open">
       <Link
         href="/menu"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-[#6C5B57] hover:text-[#A81820] mb-6"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-[#6C5B57] hover:text-[#A81820] active:scale-95 transition-all mb-6"
       >
         <ArrowLeft className="w-4 h-4" />
         <span>Back to Menu</span>
@@ -81,16 +84,16 @@ export default function DishDetailPage({
           <img
             src={item.image}
             alt={item.name}
-            className="w-full h-full max-h-[440px] object-contain"
+            className="w-full h-full max-h-[440px] object-contain animate-dish-detail-photo"
           />
           <button
             onClick={() => toggleFavorite(item.id)}
             aria-label="Favorite"
-            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/90 flex items-center justify-center shadow-md cursor-pointer"
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/90 active:scale-90 flex items-center justify-center shadow-md transition-transform cursor-pointer"
           >
             <Heart
-              className={`w-5 h-5 ${
-                isFav ? "fill-[#A81820] text-[#A81820]" : "text-[#6C5B57]"
+              className={`w-5 h-5 transition-transform ${
+                isFav ? "fill-[#A81820] text-[#A81820] scale-110" : "text-[#6C5B57]"
               }`}
             />
           </button>
@@ -250,10 +253,23 @@ export default function DishDetailPage({
 
             <button
               onClick={handleAdd}
-              className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#A81820] hover:bg-[#881219] text-white py-3.5 text-sm font-semibold shadow-md transition cursor-pointer"
+              className={`flex-1 inline-flex items-center justify-center gap-2 rounded-full text-white py-3.5 text-sm font-semibold shadow-md transition-all duration-200 active:scale-95 cursor-pointer ${
+                addedToCart
+                  ? "bg-emerald-700 scale-[1.02]"
+                  : "bg-[#A81820] hover:bg-[#881219]"
+              }`}
             >
-              <ShoppingBag className="w-4 h-4" />
-              <span>Add to Cart — ${(unitPrice * quantity).toFixed(2)}</span>
+              {addedToCart ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  <span>Added to Cart — ${(unitPrice * quantity).toFixed(2)}</span>
+                </>
+              ) : (
+                <>
+                  <ShoppingBag className="w-4 h-4" />
+                  <span>Add to Cart — ${(unitPrice * quantity).toFixed(2)}</span>
+                </>
+              )}
             </button>
           </div>
         </div>

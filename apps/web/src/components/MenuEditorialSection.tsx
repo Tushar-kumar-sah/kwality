@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Heart, Plus, Sparkles } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Heart, Plus, Sparkles } from "lucide-react";
 import type { MenuItem } from "@kwality/shared";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { useCart } from "@/context/CartContext";
@@ -378,11 +378,15 @@ export function MenuEditorialSection({
   const sectionRef = useRef<HTMLElement | null>(null);
   const [watermarkDrift, setWatermarkDrift] = useState(0);
   const [addedId, setAddedId] = useState<string | null>(null);
+  const [clickedId, setClickedId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(true);
+  const [reopenCount, setReopenCount] = useState(0);
 
   useEffect(() => {
     if (
       typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      (window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        window.innerWidth < 768)
     ) {
       return;
     }
@@ -418,6 +422,21 @@ export function MenuEditorialSection({
   const theme = THEME_STYLES[meta.theme];
   const isDark = theme.isDark;
 
+  const handleToggleSection = () => {
+    setExpanded((prev) => {
+      const next = !prev;
+      if (next) setReopenCount((c) => c + 1);
+      return next;
+    });
+  };
+
+  const handleItemClick = (id: string) => {
+    setClickedId(id);
+    setTimeout(() => {
+      setClickedId((curr) => (curr === id ? null : curr));
+    }, 650);
+  };
+
   const handleQuickAdd = (item: MenuItem) => {
     addToCart({
       menuItem: item,
@@ -437,7 +456,7 @@ export function MenuEditorialSection({
     <section
       ref={sectionRef}
       id={`section-${meta.id}`}
-      className={`relative overflow-hidden py-14 sm:py-20 border-b transition-colors duration-700 ${theme.sectionBg} ${theme.divider} scroll-mt-24`}
+      className={`relative overflow-hidden py-8 sm:py-16 border-b transition-colors duration-700 animate-menu-section-open ${theme.sectionBg} ${theme.divider} scroll-mt-44 sm:scroll-mt-36`}
     >
       {/* Ambient Radial Spotlight */}
       <div
@@ -463,17 +482,33 @@ export function MenuEditorialSection({
       </div>
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
-        {/* Clean Editorial Section Header */}
+        {/* Clean Editorial Section Header — clickable to animate open/collapse */}
         <ScrollReveal>
-          <div
-            className={`pb-8 mb-8 border-b ${theme.divider} flex flex-col lg:flex-row lg:items-end justify-between gap-5`}
+          <button
+            type="button"
+            onClick={handleToggleSection}
+            aria-expanded={expanded}
+            aria-label={`${expanded ? "Collapse" : "Expand"} ${meta.eyebrow}`}
+            className={`w-full text-left pb-5 sm:pb-7 ${
+              expanded ? "mb-5 sm:mb-7" : "mb-0"
+            } border-b ${theme.divider} flex flex-col lg:flex-row lg:items-end justify-between gap-3 sm:gap-5 transition-all duration-300 active:scale-[0.99] cursor-pointer group/hdr`}
           >
             <div className="max-w-2xl">
-              <div className="flex items-center gap-3 mb-2.5">
+              <div className="flex items-center justify-between lg:justify-start gap-3 mb-2">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] ${theme.badgeBg}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] transition-transform duration-300 group-active/hdr:scale-95 ${theme.badgeBg}`}
                 >
                   {meta.number} · {meta.eyebrow}
+                </span>
+                <span
+                  className={`inline-flex lg:hidden items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition-all duration-300 ${theme.badgeBg}`}
+                >
+                  <span>{expanded ? "Hide" : "Open"}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-300 ${
+                      expanded ? "rotate-180" : "rotate-0"
+                    }`}
+                  />
                 </span>
                 <span
                   className={`hidden sm:inline-block h-px w-16 ${
@@ -482,13 +517,13 @@ export function MenuEditorialSection({
                 />
               </div>
               <h2
-                className={`font-serif text-3xl sm:text-4xl lg:text-5xl font-bold leading-tight tracking-tight ${theme.textPrimary}`}
+                className={`font-serif text-2xl sm:text-4xl lg:text-5xl font-bold leading-tight tracking-tight ${theme.textPrimary}`}
               >
                 {meta.headline}
               </h2>
             </div>
 
-            <div className="flex flex-col lg:items-end gap-2 max-w-md">
+            <div className="flex flex-col lg:items-end gap-1.5 sm:gap-2 max-w-md">
               <p
                 className={`text-xs sm:text-sm leading-relaxed lg:text-right ${theme.textMuted}`}
               >
@@ -498,161 +533,201 @@ export function MenuEditorialSection({
                 className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest ${theme.eyebrowColor}`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                {items.length} {items.length === 1 ? "Dish" : "Dishes"} Ready to Order
+                <span>
+                  {items.length} {items.length === 1 ? "Dish" : "Dishes"} Ready to Order
+                </span>
+                <ChevronDown
+                  className={`hidden lg:inline-block w-3.5 h-3.5 ml-1 transition-transform duration-300 ${
+                    expanded ? "rotate-180" : "rotate-0"
+                  }`}
+                />
               </span>
             </div>
-          </div>
+          </button>
         </ScrollReveal>
 
-        {/* Clear, Scannable Animated Menu Card Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {items.map((item, idx) => {
-            const isFav = favorites.includes(item.id);
-            const isAdded = addedId === item.id;
+        {/* Smooth Expandable Container for Cards */}
+        <div
+          className={`grid transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            expanded
+              ? "grid-rows-[1fr] opacity-100 translate-y-0"
+              : "grid-rows-[0fr] opacity-0 -translate-y-2 pointer-events-none"
+          }`}
+        >
+          <div className="overflow-hidden">
+            {/* Clear, Scannable Animated Menu Card Grid (no per-card JS scroll listeners for smooth 60fps mobile scrolling) */}
+            <div
+              key={reopenCount}
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 pt-1 pb-2"
+            >
+              {items.map((item, idx) => {
+                const isFav = favorites.includes(item.id);
+                const isAdded = addedId === item.id;
+                const isClicked = clickedId === item.id;
 
-            return (
-              <ScrollReveal
-                key={item.id}
-                direction="up"
-                delayMs={(idx % 4) * 85}
-                className="h-full"
-              >
-                <article
-                  className={`group h-full rounded-2xl border shadow-sm hover:shadow-2xl transition-all duration-500 hover:-translate-y-2 overflow-hidden flex flex-col ${theme.cardBg}`}
-                >
-                  {/* Dish Photo with Hover Zoom & Clean Badges */}
-                  <div
-                    className={`relative w-full aspect-[5/4] shrink-0 overflow-hidden ${
-                      theme.isDark ? "bg-[#150809]/65" : "bg-[#FAF6F0]"
+                return (
+                  <article
+                    key={item.id}
+                    style={{ animationDelay: `${Math.min(idx, 7) * 45}ms` }}
+                    className={`animate-dish-card-open group h-full rounded-2xl border shadow-sm hover:shadow-2xl active:scale-[0.97] active:shadow-md transition-all duration-300 hover:-translate-y-2 overflow-hidden flex flex-col touch-manipulation ${theme.cardBg} ${
+                      isClicked
+                        ? "ring-2 ring-[#C9A24D] scale-[0.97] shadow-xl"
+                        : ""
                     }`}
                   >
-                    <Link
-                      href={`/menu/${item.id}`}
-                      className="absolute inset-0 block"
+                    {/* Dish Photo with Hover & Tap Zoom */}
+                    <div
+                      className={`relative w-full aspect-[5/4] shrink-0 overflow-hidden ${
+                        theme.isDark ? "bg-[#150809]/65" : "bg-[#FAF6F0]"
+                      }`}
                     >
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
-                      />
-                    </Link>
-
-                    <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-white/95 shadow-xs ${
-                          item.isVegetarian ? "text-emerald-800" : "text-[#A81820]"
-                        }`}
+                      <Link
+                        href={`/menu/${item.id}`}
+                        onClick={() => handleItemClick(item.id)}
+                        className="absolute inset-0 block"
                       >
-                        <span
-                          className={`w-2 h-2 rounded-full ${
-                            item.isVegetarian ? "bg-emerald-600" : "bg-[#A81820]"
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          loading={sectionIndex === 0 && idx < 4 ? "eager" : "lazy"}
+                          decoding="async"
+                          className={`w-full h-full object-contain group-hover:scale-105 group-active:scale-105 transition-transform duration-500 ${
+                            isClicked ? "scale-105" : ""
                           }`}
                         />
-                        {item.isVegetarian ? "Veg" : "Non-Veg"}
-                      </span>
+                      </Link>
 
-                      {item.popular && (
-                        <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-[#241918]/90 text-[#EAD196] shadow-xs">
-                          Popular
-                        </span>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => toggleFavorite(item.id)}
-                      aria-label={`Favorite ${item.name}`}
-                      className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 hover:bg-white flex items-center justify-center shadow-sm transition cursor-pointer"
-                    >
-                      <Heart
-                        className={`w-4 h-4 ${
-                          isFav ? "fill-[#A81820] text-[#A81820]" : "text-[#6C5B57]"
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  {/* Card Body: Clear Title, Description, Price & Instant Add */}
-                  <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-1">
+                      <div className="pointer-events-none absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
                         <span
-                          className={`text-[10px] font-bold uppercase tracking-[0.18em] ${theme.eyebrowColor}`}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-white/95 shadow-xs ${
+                            item.isVegetarian ? "text-emerald-800" : "text-[#A81820]"
+                          }`}
                         >
-                          {item.category}
+                          <span
+                            className={`w-2 h-2 rounded-full ${
+                              item.isVegetarian ? "bg-emerald-600" : "bg-[#A81820]"
+                            }`}
+                          />
+                          {item.isVegetarian ? "Veg" : "Non-Veg"}
                         </span>
-                        {item.supportsSpiceLevel && (
-                          <span className={`text-[10px] ${theme.textMuted}`}>
-                            Custom Spice
+
+                        {item.popular && (
+                          <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-[#241918]/90 text-[#EAD196] shadow-xs">
+                            Popular
                           </span>
                         )}
                       </div>
 
-                      <Link href={`/menu/${item.id}`} className="block group/title">
-                        <h3
-                          className={`font-serif text-lg font-bold leading-snug group-hover/title:underline underline-offset-4 ${theme.textPrimary}`}
-                        >
-                          {item.name}
-                        </h3>
-                      </Link>
-
-                      <p
-                        className={`mt-1.5 text-xs leading-relaxed line-clamp-2 ${theme.textMuted}`}
+                      <button
+                        type="button"
+                        onClick={() => toggleFavorite(item.id)}
+                        aria-label={`Favorite ${item.name}`}
+                        className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 hover:bg-white active:scale-90 flex items-center justify-center shadow-sm transition-transform duration-200 cursor-pointer"
                       >
-                        {item.description}
-                      </p>
+                        <Heart
+                          className={`w-4 h-4 transition-transform duration-200 ${
+                            isFav
+                              ? "fill-[#A81820] text-[#A81820] scale-115"
+                              : "text-[#6C5B57]"
+                          }`}
+                        />
+                      </button>
                     </div>
 
-                    <div
-                      className={`pt-3.5 border-t ${theme.divider} flex items-center justify-between gap-2`}
-                    >
+                    {/* Card Body: Clear Title, Description, Price & Instant Add */}
+                    <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3 sm:gap-4">
                       <div>
-                        <span
-                          className={`font-serif text-xl font-bold ${theme.textPrimary}`}
-                        >
-                          ${item.price.toFixed(2)}
-                        </span>
-                      </div>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span
+                            className={`text-[10px] font-bold uppercase tracking-[0.18em] ${theme.eyebrowColor}`}
+                          >
+                            {item.category}
+                          </span>
+                          {item.supportsSpiceLevel && (
+                            <span className={`text-[10px] ${theme.textMuted}`}>
+                              Custom Spice
+                            </span>
+                          )}
+                        </div>
 
-                      <div className="flex items-center gap-2">
                         <Link
                           href={`/menu/${item.id}`}
-                          aria-label={`Customize ${item.name}`}
-                          className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1.5 rounded-full border transition ${
-                            isDark
-                              ? "border-white/20 text-white/85 hover:bg-white/10"
-                              : "border-[#241918]/15 text-[#241918]/80 hover:bg-black/5"
-                          }`}
+                          onClick={() => handleItemClick(item.id)}
+                          className="block group/title active:opacity-75 transition-opacity"
                         >
-                          <span>Details</span>
-                          <ArrowRight className="w-3 h-3" />
+                          <h3
+                            className={`font-serif text-lg font-bold leading-snug group-hover/title:underline underline-offset-4 ${theme.textPrimary}`}
+                          >
+                            {item.name}
+                          </h3>
+                          <p
+                            className={`mt-1.5 text-xs leading-relaxed line-clamp-2 ${theme.textMuted}`}
+                          >
+                            {item.description}
+                          </p>
                         </Link>
+                      </div>
 
-                        <button
-                          type="button"
-                          onClick={() => handleQuickAdd(item)}
-                          aria-label={`Add ${item.name} to order`}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold shadow-sm transition active:scale-95 cursor-pointer ${theme.ctaBg} ${theme.ctaHover}`}
-                        >
-                          {isAdded ? (
-                            <>
-                              <Check className="w-3.5 h-3.5" />
-                              <span>Added</span>
-                            </>
-                          ) : (
-                            <>
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>Add</span>
-                            </>
-                          )}
-                        </button>
+                      <div
+                        className={`pt-3 border-t ${theme.divider} flex items-center justify-between gap-2`}
+                      >
+                        <div>
+                          <span
+                            className={`font-serif text-xl font-bold ${theme.textPrimary}`}
+                          >
+                            ${item.price.toFixed(2)}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <Link
+                            href={`/menu/${item.id}`}
+                            onClick={() => handleItemClick(item.id)}
+                            aria-label={`Customize ${item.name}`}
+                            className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1.5 rounded-full border transition-all duration-200 active:scale-95 ${
+                              isDark
+                                ? "border-white/20 text-white/85 hover:bg-white/10 active:bg-white/15"
+                                : "border-[#241918]/15 text-[#241918]/80 hover:bg-black/5 active:bg-black/10"
+                            }`}
+                          >
+                            <span>{isClicked ? "Opening" : "Details"}</span>
+                            <ArrowRight
+                              className={`w-3 h-3 transition-transform duration-200 ${
+                                isClicked ? "translate-x-0.5" : ""
+                              }`}
+                            />
+                          </Link>
+
+                          <button
+                            type="button"
+                            onClick={() => handleQuickAdd(item)}
+                            aria-label={`Add ${item.name} to order`}
+                            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold shadow-sm transition-all duration-200 active:scale-90 cursor-pointer ${
+                              isAdded
+                                ? "bg-emerald-700 text-white scale-105"
+                                : `${theme.ctaBg} ${theme.ctaHover}`
+                            }`}
+                          >
+                            {isAdded ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Added</span>
+                              </>
+                            ) : (
+                              <>
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Add</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </article>
-              </ScrollReveal>
-            );
-          })}
+                  </article>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
     </section>

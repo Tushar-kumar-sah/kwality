@@ -1,6 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  Animated,
   Image,
+  Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -17,6 +19,8 @@ interface DishCardMobileProps {
   theme?: CategoryThemeStyle;
   onPress: () => void;
   compact?: boolean;
+  index?: number;
+  revealKey?: string | number;
 }
 
 export function DishCardMobile({
@@ -24,10 +28,32 @@ export function DishCardMobile({
   theme,
   onPress,
   compact = false,
+  index = 0,
+  revealKey = 0,
 }: DishCardMobileProps) {
   const { addToCart, favorites, toggleFavorite } = useMobileApp();
   const [added, setAdded] = useState(false);
   const isFav = favorites.includes(item.id);
+
+  const pressScale = useRef(new Animated.Value(1)).current;
+  const imageScale = useRef(new Animated.Value(1)).current;
+  const addScale = useRef(new Animated.Value(1)).current;
+  const heartScale = useRef(new Animated.Value(1)).current;
+  const enterAnim = useRef(new Animated.Value(index < 6 ? 0 : 1)).current;
+
+  useEffect(() => {
+    if (index >= 6) {
+      enterAnim.setValue(1);
+      return;
+    }
+    enterAnim.setValue(0);
+    Animated.timing(enterAnim, {
+      toValue: 1,
+      duration: 340,
+      delay: Math.min(index, 5) * 45,
+      useNativeDriver: true,
+    }).start();
+  }, [enterAnim, index, revealKey]);
 
   const cardBg = theme ? theme.cardBg : KWALITY_COLORS.white;
   const textColor = theme ? theme.text : KWALITY_COLORS.ink;
@@ -35,7 +61,86 @@ export function DishCardMobile({
   const accentColor = theme ? theme.accent : KWALITY_COLORS.red;
   const isDark = theme ? theme.isDark : false;
 
+  const handlePressIn = () => {
+    Animated.parallel([
+      Animated.spring(pressScale, {
+        toValue: 0.965,
+        speed: 38,
+        bounciness: 4,
+        useNativeDriver: true,
+      }),
+      Animated.timing(imageScale, {
+        toValue: 1.06,
+        duration: 160,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.parallel([
+      Animated.spring(pressScale, {
+        toValue: 1,
+        speed: 24,
+        bounciness: 8,
+        useNativeDriver: true,
+      }),
+      Animated.timing(imageScale, {
+        toValue: 1,
+        duration: 220,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const handleCardPress = () => {
+    Animated.sequence([
+      Animated.timing(pressScale, {
+        toValue: 0.95,
+        duration: 60,
+        useNativeDriver: true,
+      }),
+      Animated.spring(pressScale, {
+        toValue: 1,
+        speed: 26,
+        bounciness: 7,
+        useNativeDriver: true,
+      }),
+    ]).start();
+    onPress();
+  };
+
+  const handleToggleFav = () => {
+    Animated.sequence([
+      Animated.spring(heartScale, {
+        toValue: 1.32,
+        speed: 45,
+        useNativeDriver: true,
+      }),
+      Animated.spring(heartScale, {
+        toValue: 1,
+        speed: 30,
+        useNativeDriver: true,
+      }),
+    ]).start();
+    toggleFavorite(item.id);
+  };
+
   const handleQuickAdd = () => {
+    Animated.sequence([
+      Animated.timing(addScale, {
+        toValue: 0.88,
+        duration: 70,
+        useNativeDriver: true,
+      }),
+      Animated.spring(addScale, {
+        toValue: 1,
+        speed: 28,
+        bounciness: 10,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
     addToCart({
       menuItem: item,
       quantity: 1,
@@ -48,142 +153,159 @@ export function DishCardMobile({
     setTimeout(() => setAdded(false), 1100);
   };
 
+  const enterTranslateY = enterAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [18, 0],
+  });
+
   return (
-    <TouchableOpacity
-      activeOpacity={0.9}
-      onPress={onPress}
-      style={[
-        styles.card,
-        {
-          backgroundColor: cardBg,
-          borderColor: isDark ? "rgba(255,255,255,0.14)" : KWALITY_COLORS.border,
-          width: compact ? 225 : "100%",
-        },
-      ]}
+    <Animated.View
+      style={{
+        width: compact ? 225 : "100%",
+        opacity: enterAnim,
+        transform: [{ translateY: enterTranslateY }, { scale: pressScale }],
+      }}
     >
-      <View
+      <Pressable
+        onPress={handleCardPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
         style={[
-          styles.imageWrap,
-          compact && styles.imageWrapCompact,
-          { backgroundColor: isDark ? "rgba(0,0,0,0.28)" : KWALITY_COLORS.ivory },
+          styles.card,
+          {
+            backgroundColor: cardBg,
+            borderColor: isDark ? "rgba(255,255,255,0.14)" : KWALITY_COLORS.border,
+          },
         ]}
       >
-        <Image
-          source={resolveMedia(item.image)}
-          style={styles.image}
-          resizeMode="contain"
-        />
-
-        <View style={styles.badgeLeft}>
-          <View
-            style={[
-              styles.vegDot,
-              {
-                backgroundColor: item.isVegetarian
-                  ? KWALITY_COLORS.vegGreen
-                  : KWALITY_COLORS.red,
-              },
-            ]}
-          />
-          <Text
-            style={[
-              styles.vegText,
-              {
-                color: item.isVegetarian
-                  ? KWALITY_COLORS.vegGreen
-                  : KWALITY_COLORS.red,
-              },
-            ]}
-          >
-            {item.isVegetarian ? "Veg" : "Non-Veg"}
-          </Text>
-        </View>
-
-        <TouchableOpacity
-          onPress={() => toggleFavorite(item.id)}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          style={styles.heartBtn}
-        >
-          <Ionicons
-            name={isFav ? "heart" : "heart-outline"}
-            size={16}
-            color={isFav ? KWALITY_COLORS.red : KWALITY_COLORS.muted}
-          />
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.body}>
-        <Text
-          style={[styles.categoryLabel, { color: accentColor }]}
-          numberOfLines={1}
-        >
-          {item.category}
-        </Text>
-        <Text style={[styles.title, { color: textColor }]} numberOfLines={1}>
-          {item.name}
-        </Text>
-        <Text
-          style={[styles.desc, { color: mutedColor }]}
-          numberOfLines={2}
-        >
-          {item.description}
-        </Text>
-
         <View
           style={[
-            styles.footerRow,
-            {
-              borderTopColor: isDark
-                ? "rgba(255,255,255,0.12)"
-                : KWALITY_COLORS.cream,
-            },
+            styles.imageWrap,
+            compact && styles.imageWrapCompact,
+            { backgroundColor: isDark ? "rgba(0,0,0,0.28)" : KWALITY_COLORS.ivory },
           ]}
         >
-          <View>
-            <Text style={[styles.price, { color: textColor }]}>
-              ${item.price.toFixed(2)}
-            </Text>
-            {item.variations && item.variations.length > 1 ? (
-              <Text style={[styles.sizeNote, { color: mutedColor }]}>
-                {item.variations.length} sizes
-              </Text>
-            ) : null}
-          </View>
+          <Animated.Image
+            source={resolveMedia(item.image)}
+            style={[styles.image, { transform: [{ scale: imageScale }] }]}
+            resizeMode="contain"
+          />
 
-          <TouchableOpacity
-            onPress={handleQuickAdd}
-            activeOpacity={0.85}
-            style={[
-              styles.addBtn,
-              {
-                backgroundColor: added
-                  ? "#15803D"
-                  : isDark
-                  ? accentColor
-                  : KWALITY_COLORS.red,
-              },
-            ]}
-          >
-            <Ionicons
-              name={added ? "checkmark" : "add"}
-              size={15}
-              color={added || !isDark ? KWALITY_COLORS.white : KWALITY_COLORS.ink}
+          <View style={styles.badgeLeft}>
+            <View
+              style={[
+                styles.vegDot,
+                {
+                  backgroundColor: item.isVegetarian
+                    ? KWALITY_COLORS.vegGreen
+                    : KWALITY_COLORS.red,
+                },
+              ]}
             />
             <Text
               style={[
-                styles.addText,
+                styles.vegText,
                 {
-                  color:
-                    added || !isDark ? KWALITY_COLORS.white : KWALITY_COLORS.ink,
+                  color: item.isVegetarian
+                    ? KWALITY_COLORS.vegGreen
+                    : KWALITY_COLORS.red,
                 },
               ]}
             >
-              {added ? "Added" : "Add"}
+              {item.isVegetarian ? "Veg" : "Non-Veg"}
             </Text>
+          </View>
+
+          <TouchableOpacity
+            onPress={handleToggleFav}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={styles.heartBtn}
+          >
+            <Animated.View style={{ transform: [{ scale: heartScale }] }}>
+              <Ionicons
+                name={isFav ? "heart" : "heart-outline"}
+                size={16}
+                color={isFav ? KWALITY_COLORS.red : KWALITY_COLORS.muted}
+              />
+            </Animated.View>
           </TouchableOpacity>
         </View>
-      </View>
-    </TouchableOpacity>
+
+        <View style={styles.body}>
+          <Text
+            style={[styles.categoryLabel, { color: accentColor }]}
+            numberOfLines={1}
+          >
+            {item.category}
+          </Text>
+          <Text style={[styles.title, { color: textColor }]} numberOfLines={1}>
+            {item.name}
+          </Text>
+          <Text
+            style={[styles.desc, { color: mutedColor }]}
+            numberOfLines={2}
+          >
+            {item.description}
+          </Text>
+
+          <View
+            style={[
+              styles.footerRow,
+              {
+                borderTopColor: isDark
+                  ? "rgba(255,255,255,0.12)"
+                  : KWALITY_COLORS.cream,
+              },
+            ]}
+          >
+            <View>
+              <Text style={[styles.price, { color: textColor }]}>
+                ${item.price.toFixed(2)}
+              </Text>
+              {item.variations && item.variations.length > 1 ? (
+                <Text style={[styles.sizeNote, { color: mutedColor }]}>
+                  {item.variations.length} sizes
+                </Text>
+              ) : null}
+            </View>
+
+            <Animated.View style={{ transform: [{ scale: addScale }] }}>
+              <TouchableOpacity
+                onPress={handleQuickAdd}
+                activeOpacity={0.85}
+                style={[
+                  styles.addBtn,
+                  {
+                    backgroundColor: added
+                      ? "#15803D"
+                      : isDark
+                      ? accentColor
+                      : KWALITY_COLORS.red,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={added ? "checkmark" : "add"}
+                  size={15}
+                  color={added || !isDark ? KWALITY_COLORS.white : KWALITY_COLORS.ink}
+                />
+                <Text
+                  style={[
+                    styles.addText,
+                    {
+                      color:
+                        added || !isDark ? KWALITY_COLORS.white : KWALITY_COLORS.ink,
+                    },
+                  ]}
+                >
+                  {added ? "Added" : "Add"}
+                </Text>
+              </TouchableOpacity>
+            </Animated.View>
+          </View>
+        </View>
+      </Pressable>
+    </Animated.View>
   );
 }
 

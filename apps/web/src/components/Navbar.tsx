@@ -91,30 +91,49 @@ export function Navbar() {
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Toggle Menu"
-            className="lg:hidden p-2 rounded-lg text-[#241918] hover:bg-[#F5EDE2]"
+            aria-expanded={mobileOpen}
+            className="lg:hidden p-2 rounded-lg text-[#241918] hover:bg-[#F5EDE2] active:scale-90 transition-transform duration-200 cursor-pointer"
           >
-            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            <span
+              className={`block transition-transform duration-250 ${
+                mobileOpen ? "rotate-90 scale-105" : "rotate-0 scale-100"
+              }`}
+            >
+              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </span>
           </button>
         </div>
       </div>
 
       {/* Mobile Dropdown */}
       {mobileOpen && (
-        <div className="lg:hidden border-t border-[#E7DAC8] bg-[#FDFBF7] px-4 py-4 space-y-2">
-          {NAV_LINKS.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              onClick={() => setMobileOpen(false)}
-              className="block py-2 px-3 rounded-lg text-sm font-medium text-[#241918] hover:bg-[#F5EDE2] hover:text-[#A81820]"
-            >
-              {link.label}
-            </Link>
-          ))}
+        <div className="lg:hidden border-t border-[#E7DAC8] bg-[#FDFBF7] px-4 py-4 space-y-2 animate-menu-drawer-open">
+          {NAV_LINKS.map((link, idx) => {
+            const active =
+              link.href === "/"
+                ? pathname === "/"
+                : pathname.startsWith(link.href);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={() => setMobileOpen(false)}
+                style={{ animationDelay: `${idx * 35}ms` }}
+                className={`animate-dish-card-open block py-2.5 px-3.5 rounded-xl text-sm font-medium transition-all active:scale-[0.98] ${
+                  active
+                    ? "bg-[#A81820]/10 text-[#A81820] font-semibold"
+                    : "text-[#241918] hover:bg-[#F5EDE2] hover:text-[#A81820]"
+                }`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
           <Link
             href="/account"
             onClick={() => setMobileOpen(false)}
-            className="block py-2 px-3 rounded-lg text-sm font-medium text-[#241918] hover:bg-[#F5EDE2]"
+            style={{ animationDelay: `${NAV_LINKS.length * 35}ms` }}
+            className="animate-dish-card-open block py-2.5 px-3.5 rounded-xl text-sm font-medium text-[#241918] hover:bg-[#F5EDE2] active:scale-[0.98] transition-all"
           >
             Login / Account
           </Link>

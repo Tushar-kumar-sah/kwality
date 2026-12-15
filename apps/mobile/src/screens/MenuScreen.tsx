@@ -1,14 +1,19 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Animated,
+  LayoutAnimation,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
+  UIManager,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
+  useFocusEffect,
   useNavigation,
   useRoute,
   type CompositeNavigationProp,
@@ -28,6 +33,13 @@ type MenuNav = CompositeNavigationProp<
   NativeStackNavigationProp<RootStackParamList>
 >;
 
+if (
+  Platform.OS === "android" &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
 export function MenuScreen() {
   const navigation = useNavigation<MenuNav>();
   const route = useRoute<RouteProp<MainTabParamList, "Menu">>();
@@ -38,12 +50,62 @@ export function MenuScreen() {
   );
   const [diet, setDiet] = useState<"ALL" | "VEG" | "NON_VEG">("ALL");
   const [search, setSearch] = useState("");
+  const [collapsedSections, setCollapsedSections] = useState<
+    Record<string, boolean>
+  >({});
+  const [revealTick, setRevealTick] = useState(0);
+
+  const feedOpacity = useRef(new Animated.Value(0)).current;
+  const feedTranslateY = useRef(new Animated.Value(20)).current;
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+
+  const playSectionOpenAnimation = useCallback(() => {
+    feedOpacity.setValue(0);
+    feedTranslateY.setValue(18);
+    Animated.parallel([
+      Animated.timing(feedOpacity, {
+        toValue: 1,
+        duration: 340,
+        useNativeDriver: true,
+      }),
+      Animated.spring(feedTranslateY, {
+        toValue: 0,
+        speed: 18,
+        bounciness: 6,
+        useNativeDriver: true,
+      }),
+    ]).start();
+    setRevealTick((t) => t + 1);
+  }, [feedOpacity, feedTranslateY]);
+
+  useFocusEffect(
+    useCallback(() => {
+      playSectionOpenAnimation();
+    }, [playSectionOpenAnimation])
+  );
 
   useEffect(() => {
     if (route.params?.initialCategory) {
       setCategory(route.params.initialCategory);
+      playSectionOpenAnimation();
     }
-  }, [route.params?.initialCategory]);
+  }, [route.params?.initialCategory, playSectionOpenAnimation]);
+
+  const handleSelectCategory = (cat: string) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setCategory(cat);
+    setCollapsedSections({});
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+    playSectionOpenAnimation();
+  };
+
+  const handleToggleSection = (catName: string) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setCollapsedSections((prev) => ({
+      ...prev,
+      [catName]: !prev[catName],
+    }));
+  };
 
   const filtered = useMemo(() => {
     return menuItems.filter((item) => {
@@ -167,12 +229,14 @@ export function MenuScreen() {
             return (
               <TouchableOpacity
                 key={cat}
-                onPress={() => setCategory(cat)}
+                onPress={() => handleSelectCategory(cat)}
+                activeOpacity={0.8}
                 style={[
                   styles.catPill,
                   active && {
                     backgroundColor: pillColor,
                     borderColor: pillColor,
+                    transform: [{ scale: 1.04 }],
                   },
                 ]}
               >
@@ -199,6 +263,7 @@ export function MenuScreen() {
 
       {/* Section-Wise Menu Feed */}
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.sectionsContainer}
       >
@@ -210,7 +275,7 @@ export function MenuScreen() {
             </Text>
             <TouchableOpacity
               onPress={() => {
-                setCategory("All");
+                handleSelectCategory("All");
                 setDiet("ALL");
                 setSearch("");
               }}
@@ -220,42 +285,86 @@ export function MenuScreen() {
             </TouchableOpacity>
           </View>
         ) : (
-          sections.map((sec, sIdx) => {
-            const theme = getCategoryTheme(sec.category);
-            return (
-              <View
-                key={sec.category}
-                style={[styles.sectionBand, { backgroundColor: theme.bg }]}
-              >
-                <View style={styles.sectionHeader}>
-                  <Text style={[styles.sectionBadge, { color: theme.accent }]}>
-                    {String(sIdx + 1).padStart(2, "0")} ·{" "}
-                    {sec.category.toUpperCase()}
-                  </Text>
-                  <Text style={[styles.sectionTitle, { color: theme.text }]}>
-                    {theme.subtitle}
-                  </Text>
-                  <Text style={[styles.sectionCount, { color: theme.muted }]}>
-                    {sec.items.length}{" "}
-                    {sec.items.length === 1 ? "dish" : "dishes"}
-                  </Text>
-                </View>
+          <Animated.View
+            style={{
+              opacity: feedOpacity,
+              transform: [{ translateY: feedTranslateY }],
+            }}
+          >
+            {sections.map((sec, sIdx) => {
+              const theme = getCategoryTheme(sec.category);
+              const isCollapsed = Boolean(collapsedSections[sec.category]);
+              return (
+                <View
+                  key={sec.category}
+                  style={[styles.sectionBand, { backgroundColor: theme.bg }]}
+                >
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => handleToggleSection(sec.category)}
+                    style={styles.sectionHeader}
+                  >
+                    <View style={styles.sectionHeaderTop}>
+                      <Text
+                        style={[styles.sectionBadge, { color: theme.accent }]}
+                      >
+                        {String(sIdx + 1).padStart(2, "0")} ·{" "}
+                        {sec.category.toUpperCase()}
+                      </Text>
+                      <View
+                        style={[
+                          styles.sectionTogglePill,
+                          {
+                            borderColor: theme.isDark
+                              ? "rgba(255,255,255,0.22)"
+                              : KWALITY_COLORS.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.sectionToggleText,
+                            { color: theme.accent },
+                          ]}
+                        >
+                          {isCollapsed ? "Open" : "Hide"}
+                        </Text>
+                        <Ionicons
+                          name={isCollapsed ? "chevron-down" : "chevron-up"}
+                          size={13}
+                          color={theme.accent}
+                        />
+                      </View>
+                    </View>
+                    <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                      {theme.subtitle}
+                    </Text>
+                    <Text style={[styles.sectionCount, { color: theme.muted }]}>
+                      {sec.items.length}{" "}
+                      {sec.items.length === 1 ? "dish" : "dishes"}
+                    </Text>
+                  </TouchableOpacity>
 
-                <View style={styles.cardsColumn}>
-                  {sec.items.map((item) => (
-                    <DishCardMobile
-                      key={item.id}
-                      item={item}
-                      theme={theme}
-                      onPress={() =>
-                        navigation.navigate("DishDetail", { itemId: item.id })
-                      }
-                    />
-                  ))}
+                  {!isCollapsed ? (
+                    <View style={styles.cardsColumn}>
+                      {sec.items.map((item, itemIdx) => (
+                        <DishCardMobile
+                          key={item.id}
+                          item={item}
+                          theme={theme}
+                          index={sIdx === 0 ? itemIdx : 6}
+                          revealKey={revealTick}
+                          onPress={() =>
+                            navigation.navigate("DishDetail", { itemId: item.id })
+                          }
+                        />
+                      ))}
+                    </View>
+                  ) : null}
                 </View>
-              </View>
-            );
-          })
+              );
+            })}
+          </Animated.View>
         )}
       </ScrollView>
     </View>
@@ -366,6 +475,27 @@ const styles = StyleSheet.create({
   },
   sectionHeader: {
     gap: 3,
+  },
+  sectionHeaderTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  sectionTogglePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  sectionToggleText: {
+    fontSize: 10,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
   },
   sectionBadge: {
     fontSize: 10,

@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  Animated,
   Image,
   ScrollView,
   StyleSheet,
@@ -41,6 +42,36 @@ export function DishDetailScreen() {
   const [instructions, setInstructions] = useState("");
   const [justAdded, setJustAdded] = useState(false);
 
+  const heroScale = useRef(new Animated.Value(0.92)).current;
+  const contentOpacity = useRef(new Animated.Value(0)).current;
+  const contentY = useRef(new Animated.Value(24)).current;
+  const addScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    heroScale.setValue(0.92);
+    contentOpacity.setValue(0);
+    contentY.setValue(24);
+    Animated.parallel([
+      Animated.spring(heroScale, {
+        toValue: 1,
+        speed: 16,
+        bounciness: 6,
+        useNativeDriver: true,
+      }),
+      Animated.timing(contentOpacity, {
+        toValue: 1,
+        duration: 320,
+        useNativeDriver: true,
+      }),
+      Animated.spring(contentY, {
+        toValue: 0,
+        speed: 18,
+        bounciness: 5,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [item?.id, heroScale, contentOpacity, contentY]);
+
   if (!item) {
     return (
       <SafeAreaView style={styles.notFoundWrap}>
@@ -70,6 +101,20 @@ export function DishDetailScreen() {
   };
 
   const handleAdd = () => {
+    Animated.sequence([
+      Animated.timing(addScale, {
+        toValue: 0.94,
+        duration: 75,
+        useNativeDriver: true,
+      }),
+      Animated.spring(addScale, {
+        toValue: 1,
+        speed: 24,
+        bounciness: 9,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
     addToCart({
       menuItem: item,
       quantity,
@@ -94,9 +139,9 @@ export function DishDetailScreen() {
       >
         {/* Hero Dish Photo */}
         <View style={styles.heroWrap}>
-          <Image
+          <Animated.Image
             source={resolveMedia(item.image)}
-            style={styles.heroImg}
+            style={[styles.heroImg, { transform: [{ scale: heroScale }] }]}
             resizeMode="contain"
           />
           <TouchableOpacity
@@ -118,7 +163,15 @@ export function DishDetailScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.content}>
+        <Animated.View
+          style={[
+            styles.content,
+            {
+              opacity: contentOpacity,
+              transform: [{ translateY: contentY }],
+            },
+          ]}
+        >
           <View style={styles.metaRow}>
             <Text style={styles.categoryTag}>{item.category}</Text>
             <View style={styles.vegPill}>
@@ -249,16 +302,16 @@ export function DishDetailScreen() {
           {/* Kitchen Notes */}
           <View style={styles.group}>
             <Text style={styles.groupLabel}>Special Instructions</Text>
-            <TextInput
-              value={instructions}
-              onChangeText={setInstructions}
-              placeholder="Allergies, extra chutney, no onions..."
-              placeholderTextColor={KWALITY_COLORS.muted}
-              multiline
-              style={styles.notesInput}
-            />
-          </View>
-        </View>
+              <TextInput
+                value={instructions}
+                onChangeText={setInstructions}
+                placeholder="Allergies, extra chutney, no onions..."
+                placeholderTextColor={KWALITY_COLORS.muted}
+                multiline
+                style={styles.notesInput}
+              />
+            </View>
+        </Animated.View>
       </ScrollView>
 
       {/* Bottom Sticky Add Bar */}
@@ -279,16 +332,19 @@ export function DishDetailScreen() {
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity
-          onPress={handleAdd}
-          style={[styles.addBtn, justAdded && { backgroundColor: "#15803D" }]}
-        >
-          <Text style={styles.addBtnText}>
-            {justAdded
-              ? "Added to Order ✓"
-              : `Add to Order · $${lineTotal.toFixed(2)}`}
-          </Text>
-        </TouchableOpacity>
+        <Animated.View style={{ flex: 1, transform: [{ scale: addScale }] }}>
+          <TouchableOpacity
+            onPress={handleAdd}
+            activeOpacity={0.88}
+            style={[styles.addBtn, justAdded && { backgroundColor: "#15803D" }]}
+          >
+            <Text style={styles.addBtnText}>
+              {justAdded
+                ? "Added to Order ✓"
+                : `Add to Order · $${lineTotal.toFixed(2)}`}
+            </Text>
+          </TouchableOpacity>
+        </Animated.View>
       </View>
     </SafeAreaView>
   );

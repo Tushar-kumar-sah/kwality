@@ -227,14 +227,15 @@ export function KwalityChatbot() {
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-label="Open Kwality AI Assistant"
-        className="group relative flex items-center gap-2.5 rounded-full bg-[#A81820] hover:bg-[#881219] p-1 pr-4 sm:pr-4.5 text-white shadow-xl border-2 border-[#EAD196]/80 transition-all hover:scale-105 cursor-pointer"
+        className="group relative flex items-center gap-2.5 rounded-full bg-[#A81820] hover:bg-[#881219] p-0.5 sm:p-1 sm:pr-4.5 text-white shadow-xl border-2 border-[#EAD196]/80 transition-all hover:scale-105 active:scale-95 cursor-pointer"
       >
-        <div className="relative w-12 h-12 rounded-full overflow-hidden bg-white border-2 border-white shrink-0">
+        <div className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-full overflow-hidden bg-white border-2 border-white shrink-0">
           <img
             src="/images/kwality-assistant.jpg"
             alt="Kwality Assistant"
             className="w-full h-full object-cover object-top"
           />
+          <span className="sm:hidden absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-white" />
         </div>
         <div className="text-left hidden sm:block">
           <div className="text-xs font-bold leading-tight">Ask Kwality</div>
@@ -243,7 +244,6 @@ export function KwalityChatbot() {
             <span>Assistant</span>
           </div>
         </div>
-        <span className="sm:hidden text-xs font-bold">Help</span>
       </button>
     </div>
   );
