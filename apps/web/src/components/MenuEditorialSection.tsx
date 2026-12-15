@@ -259,101 +259,109 @@ export const CATEGORY_THEME_META: Record<
   string,
   Omit<MenuSectionMeta, "id" | "number" | "categories">
 > = {
-  Starters: {
-    eyebrow: "Starters",
-    headline: "Crisp Samosas, Street Chaats, Wraps & Pakoras.",
+  "Chaat Station": {
+    eyebrow: "Chaat Station",
+    headline: "Samosas, Street Chaats, Rolls, Sandwiches & Wraps.",
     subline:
-      "Crispy Punjabi samosas, chaats, wraps, paratha combos, Hakka noodles & savory starters.",
-    watermark: "STARTERS & CHAATS",
+      "Crispy Punjabi samosas, gol gappa, dahi poori, noodle burger, pav bhaji, wraps, grilled sandwiches, chaap & fries.",
+    watermark: "CHAAT STATION",
     theme: "ivory",
   },
-  "Main Veg Course": {
-    eyebrow: "Main Veg Course",
-    headline: "Slow-Simmered Vegetarian Heritage.",
+  "South Indian Station": {
+    eyebrow: "South Indian Station",
+    headline: "Golden Crispy Dosas, Idli & Vada Sambhar.",
     subline:
-      "Creamy Dal Makhani, Shahi & Saag Paneer, Veg Biryani, Makki Roti & Saag, and Veg Combo platters (16oz / 32oz).",
-    watermark: "MAIN VEG COURSE",
-    theme: "crimson-noir",
-  },
-  "Main Non-Veg": {
-    eyebrow: "Main Non-Veg",
-    headline: "Rich Curries, Dum Biryani & Clay-Oven Classics.",
-    subline:
-      "Butter Chicken, Chicken Tikka Masala, Goat Curry Masala, Dum Biryani & Non Veg Combo (16oz / 32oz).",
-    watermark: "MAIN NON-VEG",
-    theme: "terracotta-clay",
-  },
-  "South Indian": {
-    eyebrow: "South Indian",
-    headline: "Golden Crispy Dosas & Temple Spices.",
-    subline:
-      "Fermented rice-lentil crepes roasted golden crisp with tempered mustard seed, curry leaf sambar & fresh chutney.",
+      "Plain, Masala, Paneer, Schezwan & Ghee Mysore dosas, Idli Sambhar, Vada Combo & Cheese Pyramid Dosa.",
     watermark: "SOUTH INDIAN",
     theme: "cardamom-forest",
   },
-  Breads: {
-    eyebrow: "Breads",
-    headline: "Hand-Stretched Naan, Tandoori Roti & Parathas.",
+  "Indo-Chinese Station": {
+    eyebrow: "Indo-Chinese Station",
+    headline: "Hakka Noodles, Manchurian, Momos & Chilli Specials.",
     subline:
-      "Baked fresh to order inside our glowing clay tandoor or hot griddle — from Garlic Naan to Makki Ki Roti.",
-    watermark: "FRESH BREADS",
-    theme: "saffron-roast",
+      "Wok-tossed fried rice & noodles, Gobi & Paneer Manchurian, Chicken 65, Chilli Chicken & Fish, and steamed/tandoori momos.",
+    watermark: "INDO-CHINESE",
+    theme: "charcoal-ember",
   },
-  Rice: {
-    eyebrow: "Rice",
-    headline: "Steamed Basmati & Vegetable Pulao.",
+  "North Indian Station": {
+    eyebrow: "North Indian Station",
+    headline: "Slow-Simmered Paneer, Dal & Classic Veg Curries.",
     subline:
-      "Fluffy long-grain aged basmati rice and fragrant garden vegetable pulao prepared fresh.",
-    watermark: "AROMATIC RICE",
+      "Dal Makhani, Tadka Dal, Karahi & Shahi Paneer, Malai Kofta, Saag, Bhindi Masala, Baigan Bharta & Aloo Gobi.",
+    watermark: "NORTH INDIAN",
+    theme: "crimson-noir",
+  },
+  "Non Veg Specialties": {
+    eyebrow: "Non Veg Specialties",
+    headline: "Butter Chicken, Goat Karahi, Shrimp & Fish Curries.",
+    subline:
+      "Butter Chicken, Chicken Tikka Masala, Tava & Karahi Chicken, Saag & Bhuna Goat, Shrimp & Fish curries, and Egg specialties.",
+    watermark: "NON VEG SPECIALTIES",
+    theme: "terracotta-clay",
+  },
+  "Biryani Specialties": {
+    eyebrow: "Biryani Specialties",
+    headline: "Fragrant Dum Biryanis, Pulao & Royal Basmati.",
+    subline:
+      "One-pot Chicken, Goat, Shrimp & Paneer Sabz Biryani layered with aromatic spices, plus Pulao, White & Zeera Rice.",
+    watermark: "BIRYANI SPECIALTIES",
     theme: "sand",
   },
-  Accompaniments: {
-    eyebrow: "Accompaniments",
-    headline: "Cool Homemade Dahi & Crisp Cucumber Raita.",
+  Combos: {
+    eyebrow: "Combos",
+    headline: "Chole Bhatura, Makki Di Roti & Saag, & House Thalis.",
     subline:
-      "Velvety yogurt and cooling garden vegetable raita in 16oz and 32oz portions to balance every spice.",
-    watermark: "ACCOMPANIMENTS",
-    theme: "charcoal-ember",
+      "Chole Bhatura, Chole Poori, Puri Bhaji, Amritsari Kulcha/Chole, Makki Di Roti & Saag, and Veg & Non-Veg House Thalis.",
+    watermark: "KWALITY COMBOS",
+    theme: "honey-champagne",
+  },
+  "Tandoor Specialties": {
+    eyebrow: "Tandoor Specialties",
+    headline: "Clay-Oven Roasted Tikkas, Chicken Tandoori & Fish.",
+    subline:
+      "Paneer Tikka, Malai & Tandoori Chicken Tikka, Whole Chicken Tandoori, Tandoori Mahi-Mahi Fish & Crispy Fish Pakora.",
+    watermark: "TANDOOR SPECIALTIES",
+    theme: "saffron-roast",
+  },
+  "Paratha Station": {
+    eyebrow: "Paratha Station",
+    headline: "Griddle-Crisped Stuffed Parathas.",
+    subline:
+      "Plain Paratha and hearty stuffed Aloo, Muli, Gobi, Paneer & Mix Parathas served piping hot.",
+    watermark: "PARATHA STATION",
+    theme: "pistachio-cream",
+  },
+  "Naan Station": {
+    eyebrow: "Naan Station",
+    headline: "Hand-Stretched Naan, Tandoori Roti, Poori & Bhatura.",
+    subline:
+      "Garlic, Butter, Chilli & Mozzarella Cheese Naan alongside Tava & Tandoori Roti, Makki Ki Roti, Lachha Paratha, Poori & Bhatura.",
+    watermark: "NAAN STATION",
+    theme: "burgundy",
+  },
+  Drinks: {
+    eyebrow: "Drinks",
+    headline: "Punjabi Lassi, Masala Chai, Indian Sodas & Milkshakes.",
+    subline:
+      "Fresh Lime Soda, Chai, Indian Limca & Thums Up, Mango/Salt/Sweet Lassi, Perrier, and thick Chikoo, Mango, Oreo & Cold Coffee Shakes.",
+    watermark: "DRINKS & SHAKES",
+    theme: "mango-spice",
   },
   Desserts: {
     eyebrow: "Desserts",
-    headline: "Warm Gulab Jamun, Gajrela & Royal Kheer.",
+    headline: "Warm Gulab Jamun, Gajrela, Kheer & Rasmalai.",
     subline:
-      "Traditional warm carrot halwa, saffron rice kheer, and syrup-soaked gulab jamun.",
+      "Traditional Indian sweets made fresh — syrup-soaked Gulab Jamun, Gajrela, saffron Kheer, Pastries & Rasmalai.",
     watermark: "INDIAN DESSERTS",
     theme: "honey-champagne",
   },
   "Ice Creams": {
     eyebrow: "Ice Creams",
-    headline: "Small-Batch Artisanal Creamery.",
+    headline: "Royal Falooda, Sundaes, Scoops, Cassata, Pints & Quarts.",
     subline:
-      "Churning Alphonso mango, fragrant Damascus rose petals, and roasted pistachios since 1990.",
-    watermark: "ICE CREAMS",
+      "Badshah & Mango Falooda, Gulab Jamun & Brownie Sundaes, Cassata, single/double scoops, 16oz Pints & 32oz Quarts.",
+    watermark: "ARTISANAL CREAMERY",
     theme: "rose-velvet",
-  },
-  Kulfi: {
-    eyebrow: "Kulfi",
-    headline: "Hand-Churned Malai & Saffron Kulfi.",
-    subline:
-      "Dense slow-reduced milk infused with green cardamom, Kashmiri saffron strands, and crushed nuts.",
-    watermark: "MALAI KULFI",
-    theme: "pistachio-cream",
-  },
-  Falooda: {
-    eyebrow: "Falooda",
-    headline: "Layered Rose Milk & Royal Falooda.",
-    subline:
-      "Chilled rose milk layered over sweet basil seeds, vermicelli sev, malai kulfi, and Kwality ice cream.",
-    watermark: "ROYAL FALOODA",
-    theme: "burgundy",
-  },
-  Drinks: {
-    eyebrow: "Drinks",
-    headline: "Chilled Lassis, Masala Tea & Indian Sodas.",
-    subline:
-      "Sweet & Mango Lassi, Masala Chaas, ginger-cardamom Masala Tea, Limca, Thums Up & chilled refreshments.",
-    watermark: "DRINKS & LASSI",
-    theme: "mango-spice",
   },
 };
 
@@ -513,12 +521,19 @@ export function MenuEditorialSection({
                   className={`group h-full rounded-2xl border shadow-sm hover:shadow-2xl transition-all duration-500 hover:-translate-y-2 overflow-hidden flex flex-col ${theme.cardBg}`}
                 >
                   {/* Dish Photo with Hover Zoom & Clean Badges */}
-                  <div className="relative h-48 overflow-hidden bg-black/10">
-                    <Link href={`/menu/${item.id}`} className="block w-full h-full">
+                  <div
+                    className={`relative w-full aspect-[5/4] shrink-0 overflow-hidden ${
+                      theme.isDark ? "bg-[#150809]/65" : "bg-[#FAF6F0]"
+                    }`}
+                  >
+                    <Link
+                      href={`/menu/${item.id}`}
+                      className="absolute inset-0 block"
+                    >
                       <img
                         src={item.image}
                         alt={item.name}
-                        className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700"
+                        className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
                       />
                     </Link>
 

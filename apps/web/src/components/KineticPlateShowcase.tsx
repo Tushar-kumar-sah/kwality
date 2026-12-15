@@ -45,9 +45,9 @@ export function KineticPlateShowcase() {
   const dishes: MenuItem[] =
     tab === "all"
       ? [
-          INITIAL_DB.menuItems.find((m) => m.id === "paneer-butter-masala")!,
+          INITIAL_DB.menuItems.find((m) => m.id === "shahi-paneer")!,
           INITIAL_DB.menuItems.find((m) => m.id === "masala-dosa")!,
-          INITIAL_DB.menuItems.find((m) => m.id === "rose-pistachio-ice-cream")!,
+          INITIAL_DB.menuItems.find((m) => m.id === "badshah-falooda")!,
         ].filter(Boolean)
       : INITIAL_DB.menuItems.filter((m) => m.section === tab).slice(0, 3);
 

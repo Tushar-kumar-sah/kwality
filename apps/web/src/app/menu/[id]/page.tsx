@@ -77,11 +77,11 @@ export default function DishDetailPage({
       </Link>
 
       <div className="rounded-3xl bg-white border border-[#E7DAC8] shadow-md overflow-hidden grid grid-cols-1 md:grid-cols-2">
-        <div className="relative min-h-[320px] bg-[#F5EDE2]">
+        <div className="relative w-full aspect-[5/4] md:aspect-auto md:min-h-[360px] flex items-center justify-center bg-[#FAF6F0]">
           <img
             src={item.image}
             alt={item.name}
-            className="w-full h-full object-cover"
+            className="w-full h-full max-h-[440px] object-contain"
           />
           <button
             onClick={() => toggleFavorite(item.id)}

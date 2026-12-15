@@ -97,7 +97,7 @@ export function DishDetailScreen() {
           <Image
             source={resolveMedia(item.image)}
             style={styles.heroImg}
-            resizeMode="cover"
+            resizeMode="contain"
           />
           <TouchableOpacity
             onPress={() => navigation.goBack()}
@@ -325,8 +325,9 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
   heroWrap: {
-    height: 280,
-    backgroundColor: KWALITY_COLORS.cream,
+    width: "100%",
+    aspectRatio: 1.25,
+    backgroundColor: KWALITY_COLORS.ivory,
   },
   heroImg: {
     width: "100%",

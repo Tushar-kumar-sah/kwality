@@ -30,18 +30,40 @@ export function ScrollReveal({
       return;
     }
 
+    const checkPosition = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top <= window.innerHeight + 120) {
+        setVisible(true);
+        return true;
+      }
+      return false;
+    };
+
+    if (checkPosition()) return;
+
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
+        if (entry.isIntersecting || checkPosition()) {
           setVisible(true);
           observer.unobserve(el);
         }
       },
-      { threshold: 0.1, rootMargin: "0px 0px -30px 0px" }
+      { threshold: 0.01, rootMargin: "120px 0px 120px 0px" }
     );
 
+    const onScroll = () => {
+      if (checkPosition()) {
+        observer.disconnect();
+        window.removeEventListener("scroll", onScroll);
+      }
+    };
+
     observer.observe(el);
-    return () => observer.disconnect();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", onScroll);
+    };
   }, []);
 
   const hiddenTransform =

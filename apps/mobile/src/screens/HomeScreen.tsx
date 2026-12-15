@@ -33,36 +33,36 @@ const SPECIALTIES = [
     id: "indian-cuisine",
     title: "Indian Cuisine",
     subtitle: "Slow-simmered curries, clay-oven tandoori & garlic naan.",
-    priceTag: "From $12.99",
+    priceTag: "From $13.99",
     img: "/images/curry-naan.jpg",
-    category: "Main Veg Course",
+    category: "North Indian Station",
     bgColors: ["#7E141D", "#4A080E"] as const,
   },
   {
     id: "ice-creams",
     title: "Ice Creams",
     subtitle: "Rose Pistachio, Alphonso Mango, Malai Kulfi & Falooda.",
-    priceTag: "From $5.99",
+    priceTag: "From $4.75",
     img: "/images/ice-cream-showcase.jpg",
     category: "Ice Creams",
     bgColors: ["#A6264E", "#590E24"] as const,
   },
   {
     id: "starters",
-    title: "Starters & Chaats",
-    subtitle: "Delhi samosa chaat, chole bhature, wraps & pakoras.",
-    priceTag: "From $3.99",
+    title: "Chaat Station",
+    subtitle: "Delhi samosa chaat, pav bhaji, wraps, rolls & pakoras.",
+    priceTag: "From $4.99",
     img: "/images/chaat-samosa.jpg",
-    category: "Starters",
+    category: "Chaat Station",
     bgColors: ["#B54E14", "#632707"] as const,
   },
   {
     id: "south-indian",
     title: "South Indian",
     subtitle: "Crispy golden masala dosas with sambar & coconut chutney.",
-    priceTag: "From $12.99",
+    priceTag: "From $10.99",
     img: "/images/masala-dosa.jpg",
-    category: "South Indian",
+    category: "South Indian Station",
     bgColors: ["#1B523B", "#0E2B1F"] as const,
   },
 ];
@@ -149,10 +149,10 @@ export function HomeScreen() {
   const plateDishes: MenuItem[] =
     plateTab === "all"
       ? [
-          menuItems.find((m) => m.id === "paneer-butter-masala"),
+          menuItems.find((m) => m.id === "shahi-paneer"),
           menuItems.find((m) => m.id === "butter-chicken"),
           menuItems.find((m) => m.id === "masala-dosa"),
-          menuItems.find((m) => m.id === "rose-pistachio-ice-cream"),
+          menuItems.find((m) => m.id === "badshah-falooda"),
         ].filter((m): m is MenuItem => Boolean(m))
       : menuItems.filter((m) => m.section === plateTab).slice(0, 6);
 

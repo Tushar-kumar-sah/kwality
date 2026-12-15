@@ -23,12 +23,12 @@ export function DishCard({ item }: { item: MenuItem }) {
 
   return (
     <div className="group rounded-2xl bg-white border border-[#E7DAC8] shadow-sm hover:shadow-xl transition-all overflow-hidden flex flex-col">
-      <div className="relative h-44 overflow-hidden bg-[#F5EDE2]">
-        <Link href={`/menu/${item.id}`}>
+      <div className="relative w-full aspect-[5/4] shrink-0 overflow-hidden bg-[#FAF6F0]">
+        <Link href={`/menu/${item.id}`} className="absolute inset-0 block">
           <img
             src={item.image}
             alt={item.name}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
           />
         </Link>
         <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">

@@ -39,8 +39,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [orderType, setOrderType] = useState<OrderType>("DELIVERY");
   const [items, setItems] = useState<CartEntry[]>([]);
   const [favorites, setFavorites] = useState<string[]>([
-    "paneer-butter-masala",
-    "rose-pistachio-ice-cream",
+    "shahi-paneer",
+    "badshah-falooda",
   ]);
   const [isDrawerOpen, setDrawerOpen] = useState(false);
 

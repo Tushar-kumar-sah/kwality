@@ -97,8 +97,8 @@ export function MobileAppProvider({
   const [orderType, setOrderType] = useState<OrderType>("DELIVERY");
   const [items, setItems] = useState<CartEntry[]>([]);
   const [favorites, setFavorites] = useState<string[]>([
-    "paneer-butter-masala",
-    "rose-pistachio-ice-cream",
+    "shahi-paneer",
+    "badshah-falooda",
   ]);
   const [lastOrderNumber, setLastOrderNumber] = useState<string>("KW1084");
   const [localOrders, setLocalOrders] = useState<Order[]>(INITIAL_DB.orders);

@@ -61,11 +61,17 @@ export function DishCardMobile({
         },
       ]}
     >
-      <View style={[styles.imageWrap, compact && styles.imageWrapCompact]}>
+      <View
+        style={[
+          styles.imageWrap,
+          compact && styles.imageWrapCompact,
+          { backgroundColor: isDark ? "rgba(0,0,0,0.28)" : KWALITY_COLORS.ivory },
+        ]}
+      >
         <Image
           source={resolveMedia(item.image)}
           style={styles.image}
-          resizeMode="cover"
+          resizeMode="contain"
         />
 
         <View style={styles.badgeLeft}>
@@ -193,11 +199,12 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   imageWrap: {
-    height: 155,
-    backgroundColor: KWALITY_COLORS.cream,
+    width: "100%",
+    aspectRatio: 1.25,
+    backgroundColor: KWALITY_COLORS.ivory,
   },
   imageWrapCompact: {
-    height: 135,
+    aspectRatio: 1.25,
   },
   image: {
     width: "100%",

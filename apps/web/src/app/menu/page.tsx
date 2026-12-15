@@ -12,85 +12,23 @@ import {
 } from "@/components/MenuEditorialSection";
 import { useCart } from "@/context/CartContext";
 
-const EDITORIAL_SECTIONS: MenuSectionMeta[] = [
-  {
-    id: "starters",
-    number: "01",
-    eyebrow: "Starters",
-    headline: "Samosas, Chaats, Wraps, Parathas & Noodles.",
-    subline:
-      "17 crowd-pleasing starters crafted fresh — from Choley Bhature & Amritsari Kulcha to Paneer Wrap & Hakka Noodles.",
-    watermark: "STARTERS",
-    categories: ["Starters"],
-    theme: "ivory",
-  },
-  {
-    id: "main-veg",
-    number: "02",
-    eyebrow: "Main Veg Course",
-    headline: "Signature Dal, Paneer Curries & Veg Platters.",
-    subline:
-      "Velvety Dal Makhani, Saag & Shahi Paneer, Makki Roti & Saag, Veg Biryani & Combos available in 16oz & 32oz.",
-    watermark: "MAIN VEG COURSE",
-    categories: ["Main Veg Course"],
-    theme: "crimson-noir",
-  },
-  {
-    id: "main-non-veg",
-    number: "03",
-    eyebrow: "Main Non-Veg",
-    headline: "Butter Chicken, Goat Curry & Dum Biryani.",
-    subline:
-      "Char-grilled Chicken Tikka Masala, rich Butter Chicken, Goat Curry Masala, Biryani & Combos in 16oz & 32oz.",
-    watermark: "MAIN NON-VEG",
-    categories: ["Main Non-Veg"],
-    theme: "terracotta-clay",
-  },
-  {
-    id: "south-indian",
-    number: "04",
-    eyebrow: "South Indian",
-    headline: "Golden Crispy Dosas & Temple Spices.",
-    subline:
-      "Fermented rice & lentil crepes filled with spiced potato masala, served hot with sambar and coconut chutney.",
-    watermark: "SOUTH INDIAN",
-    categories: ["South Indian"],
-    theme: "cardamom-forest",
-  },
-  {
-    id: "breads-rice-sides",
-    number: "05",
-    eyebrow: "Breads, Rice & Accompaniments",
-    headline: "Tandoor Naan, Makki Roti, Basmati Rice & Raita.",
-    subline:
-      "Fresh Tava & Tandoori Roti, Garlic Naan, Methi Paratha, Steamed Basmati, Pulao Rice, Plain Yogurt & Raita.",
-    watermark: "BREADS & SIDES",
-    categories: ["Breads", "Rice", "Accompaniments"],
-    theme: "saffron-roast",
-  },
-  {
-    id: "desserts-creamery",
-    number: "06",
-    eyebrow: "Desserts, Ice Creams & Kulfi",
-    headline: "Gulab Jamun, Gajrela, Kheer & Artisanal Creamery.",
-    subline:
-      "Warm classic sweets paired with hand-churned Rose Pistachio ice cream, Malai Kulfi & Royal Kulfi Falooda.",
-    watermark: "SWEETS & CREAMERY",
-    categories: ["Desserts", "Ice Creams", "Kulfi", "Falooda"],
-    theme: "burgundy",
-  },
-  {
-    id: "drinks",
-    number: "07",
-    eyebrow: "Drinks",
-    headline: "Punjabi Lassi, Masala Tea & Chilled Refreshments.",
-    subline:
-      "Velvety Mango, Sweet & Salted Lassi, cardamom-ginger Masala Tea, Limca, Thums Up & cold sodas.",
-    watermark: "DRINKS & CHAI",
-    categories: ["Drinks"],
-    theme: "mango-spice",
-  },
-];
+const EDITORIAL_SECTIONS: MenuSectionMeta[] = MENU_CATEGORIES.filter(
+  (c) => c !== "All"
+).map((cat, idx) => {
+  const meta = CATEGORY_THEME_META[cat];
+  return {
+    id: cat.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    number: String(idx + 1).padStart(2, "0"),
+    categories: [cat] as const,
+    ...(meta ?? {
+      eyebrow: cat,
+      headline: cat,
+      subline: "Prepared fresh in our Bakersfield kitchens.",
+      watermark: cat.toUpperCase(),
+      theme: "ivory" as const,
+    }),
+  };
+});
 
 function MenuContent() {
   const searchParams = useSearchParams();
@@ -160,7 +98,7 @@ function MenuContent() {
   );
 
   // When a specific category is clicked, give it its own unique color theme,
-  // dedicated headline, and dedicated watermark; when "All" is selected, show the 5 curated chapters.
+  // dedicated headline, and dedicated watermark; when "All" is selected, show all 13 station chapters.
   const singleCategoryMeta =
     category !== "All" ? CATEGORY_THEME_META[category] : undefined;
 
@@ -191,7 +129,7 @@ function MenuContent() {
                 {
                   meta: {
                     id: "house-specials",
-                    number: "06",
+                    number: String(EDITORIAL_SECTIONS.length + 1).padStart(2, "0"),
                     eyebrow: "Chef Specialties",
                     headline: "Seasonal & House Favorites.",
                     subline:
@@ -292,28 +230,30 @@ function MenuContent() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {/* Quick Section Jump Links with Clear Titles */}
-              {category === "All" && (
-                <div className="hidden lg:flex items-center gap-1 text-[11px] font-semibold text-[#6C5B57]">
+              {/* Quick Section Jump Links spanning top, middle, and bottom chapters */}
+              {category === "All" && visibleSections.length > 1 && (
+                <div className="hidden lg:flex flex-wrap items-center gap-1 text-[11px] font-semibold text-[#6C5B57]">
                   <span className="uppercase tracking-wider text-[10px] text-[#A81820] mr-1">
                     Jump to:
                   </span>
                   {[
-                    { id: "starters", label: "Starters" },
-                    { id: "main-veg", label: "Main Veg" },
-                    { id: "main-non-veg", label: "Non-Veg" },
-                    { id: "breads-rice-sides", label: "Breads & Sides" },
-                    { id: "desserts-creamery", label: "Desserts" },
+                    { id: "chaat-station", label: "Chaat" },
+                    { id: "north-indian-station", label: "North Indian" },
+                    { id: "non-veg-specialties", label: "Non-Veg" },
+                    { id: "biryani-specialties", label: "Biryani" },
                     { id: "drinks", label: "Drinks" },
-                  ].map((sec) => (
-                    <a
-                      key={sec.id}
-                      href={`#section-${sec.id}`}
-                      className="px-2.5 py-1 rounded-full hover:bg-[#EFE5D7] hover:text-[#241918] transition"
-                    >
-                      {sec.label}
-                    </a>
-                  ))}
+                    { id: "ice-creams", label: "Ice Creams" },
+                  ]
+                    .filter((s) => visibleSections.some((v) => v.meta.id === s.id))
+                    .map((sec) => (
+                      <a
+                        key={sec.id}
+                        href={`#section-${sec.id}`}
+                        className="px-2.5 py-1 rounded-full hover:bg-[#EFE5D7] hover:text-[#241918] transition"
+                      >
+                        {sec.label}
+                      </a>
+                    ))}
                 </div>
               )}
 
@@ -357,7 +297,7 @@ function MenuContent() {
           </div>
 
           {/* Category Filter Pills — each category lights up in its own signature theme color */}
-          <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {MENU_CATEGORIES.map((cat) => {
               const catMeta = CATEGORY_THEME_META[cat];
               const pillColor = catMeta
