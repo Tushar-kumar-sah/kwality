@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
-import { DM_Sans, Fraunces } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { SiteShell } from "@/components/SiteShell";
 
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const dmSans = localFont({
+  src: "./fonts/dm-sans.woff2",
+  weight: "400 700",
+  display: "swap",
   variable: "--font-inter",
 });
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
+const fraunces = localFont({
+  src: "./fonts/fraunces.woff2",
+  weight: "600 800",
+  display: "swap",
   variable: "--font-playfair",
 });
 

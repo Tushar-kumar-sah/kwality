@@ -32,6 +32,7 @@ function copyPrismaEnginesToDir(targetDir: string) {
 copyPrismaEnginesToDir(path.join(__dirname, ".prisma/client"));
 
 const nextConfig: NextConfig = {
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   transpilePackages: ["@kwality/shared"],
   outputFileTracingRoot: path.join(__dirname, "../../"),
   outputFileTracingIncludes: {
