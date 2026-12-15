@@ -32,9 +32,9 @@ function AdminLoginForm() {
 
   const [checking, setChecking] = useState(true);
   const [configured, setConfigured] = useState(true);
-  const [requiresEmail, setRequiresEmail] = useState(false);
+  const [requiresId, setRequiresId] = useState(false);
 
-  const [email, setEmail] = useState("");
+  const [adminId, setAdminId] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -49,7 +49,7 @@ function AdminLoginForm() {
           return;
         }
         setConfigured(Boolean(data.configured));
-        setRequiresEmail(Boolean(data.requiresEmail));
+        setRequiresId(Boolean(data.requiresId ?? data.requiresEmail));
       })
       .catch(() => {})
       .finally(() => setChecking(false));
@@ -65,7 +65,7 @@ function AdminLoginForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...(requiresEmail ? { email } : {}),
+          ...(requiresId ? { adminId } : {}),
           password,
         }),
       });
@@ -137,22 +137,24 @@ function AdminLoginForm() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
-              {requiresEmail && (
+              {requiresId && (
                 <div>
                   <label
-                    htmlFor="admin-email"
+                    htmlFor="admin-id"
                     className="block text-xs font-bold uppercase tracking-wider text-[#241918] mb-1.5"
                   >
-                    Admin Email
+                    Admin ID
                   </label>
                   <input
-                    id="admin-email"
-                    type="email"
+                    id="admin-id"
+                    type="text"
                     required
                     autoComplete="username"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="owner@kwalityindiancuisines.com"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={adminId}
+                    onChange={(e) => setAdminId(e.target.value)}
+                    placeholder="Enter admin ID"
                     className="w-full rounded-xl border border-[#E7DAC8] bg-white px-4 py-2.5 text-sm text-[#241918] focus:outline-none focus:border-[#A81820]"
                   />
                 </div>

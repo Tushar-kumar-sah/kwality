@@ -15,7 +15,11 @@ export interface AdminSessionPayload {
 export function getAdminEnvConfig() {
   const password = process.env.ADMIN_PASSWORD?.trim() || "";
   const passwordHash = process.env.ADMIN_PASSWORD_HASH?.trim() || "";
-  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase() || "";
+  const adminId = (
+    process.env.ADMIN_ID?.trim() ||
+    process.env.ADMIN_EMAIL?.trim() ||
+    ""
+  ).toLowerCase();
   const explicitSecret = process.env.ADMIN_SESSION_SECRET?.trim() || "";
   const configured = Boolean(password || passwordHash);
 
@@ -25,8 +29,8 @@ export function getAdminEnvConfig() {
     hasPasswordHash: Boolean(passwordHash),
     password,
     passwordHash,
-    email,
-    requiresEmail: Boolean(email),
+    adminId,
+    requiresId: Boolean(adminId),
     explicitSecret,
   };
 }

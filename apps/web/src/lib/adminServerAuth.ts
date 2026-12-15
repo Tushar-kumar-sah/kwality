@@ -122,8 +122,9 @@ function timingSafeCompareStrings(a: string, b: string): boolean {
 }
 
 function verifyScryptHash(password: string, encodedHash: string): boolean {
-  // Supports format: scrypt$<saltHex>$<derivedHex>
-  const parts = encodedHash.split("$");
+  // Supports format: scrypt:<saltHex>:<derivedHex> or scrypt$<saltHex>$<derivedHex>
+  const sep = encodedHash.includes(":") ? ":" : "$";
+  const parts = encodedHash.split(sep);
   if (parts.length !== 3 || parts[0] !== "scrypt") return false;
   const [, saltHex, hashHex] = parts;
   if (!saltHex || !hashHex) return false;
@@ -138,7 +139,7 @@ function verifyScryptHash(password: string, encodedHash: string): boolean {
 }
 
 export function verifyAdminCredentials(
-  emailInput: string | undefined,
+  idInput: string | undefined,
   passwordInput: string
 ): { ok: boolean; subject: string } {
   const cfg = getAdminEnvConfig();
@@ -146,9 +147,9 @@ export function verifyAdminCredentials(
     return { ok: false, subject: "" };
   }
 
-  if (cfg.requiresEmail) {
-    const cleanEmail = (emailInput || "").trim().toLowerCase();
-    if (!cleanEmail || !timingSafeCompareStrings(cleanEmail, cfg.email)) {
+  if (cfg.requiresId) {
+    const cleanId = (idInput || "").trim().toLowerCase();
+    if (!cleanId || !timingSafeCompareStrings(cleanId, cfg.adminId)) {
       // Perform dummy work so failure timing stays indistinguishable
       timingSafeCompareStrings(passwordInput, "dummy-constant-timing-pad");
       return { ok: false, subject: "" };
@@ -166,9 +167,9 @@ export function verifyAdminCredentials(
     return { ok: false, subject: "" };
   }
 
-  const subject = cfg.requiresEmail
-    ? cfg.email
-    : (emailInput || "").trim().toLowerCase() || "admin";
+  const subject = cfg.requiresId
+    ? cfg.adminId
+    : (idInput || "").trim().toLowerCase() || "admin";
   return { ok: true, subject };
 }
 

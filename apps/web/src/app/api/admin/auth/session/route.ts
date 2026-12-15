@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
     {
       authenticated: Boolean(session),
       configured: cfg.configured,
-      requiresEmail: cfg.requiresEmail,
+      requiresId: cfg.requiresId,
       adminSub: session ? session.sub : null,
     },
     {

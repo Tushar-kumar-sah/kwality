@@ -49,11 +49,20 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let email: string | undefined;
+  let adminId: string | undefined;
   let password = "";
   try {
-    const body = (await req.json()) as { email?: unknown; password?: unknown };
-    email = typeof body.email === "string" ? body.email : undefined;
+    const body = (await req.json()) as {
+      adminId?: unknown;
+      email?: unknown;
+      password?: unknown;
+    };
+    adminId =
+      typeof body.adminId === "string"
+        ? body.adminId
+        : typeof body.email === "string"
+        ? body.email
+        : undefined;
     password = typeof body.password === "string" ? body.password : "";
   } catch {
     return NextResponse.json(
@@ -62,7 +71,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const auth = verifyAdminCredentials(email, password);
+  const auth = verifyAdminCredentials(adminId, password);
   if (!auth.ok) {
     const failState = recordFailedLogin(ip);
     // Small constant delay on failed attempts to slow automated password guessing
