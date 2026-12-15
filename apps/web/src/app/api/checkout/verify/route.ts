@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@kwality/shared/prisma";
+import { requireAdminRequest } from "@/lib/adminServerAuth";
+import { sanitizePublicOrder } from "@/lib/publicOrder";
 import { getStripeClient } from "@/lib/stripe";
 
 export const dynamic = "force-dynamic";
@@ -11,10 +13,12 @@ export async function GET(req: NextRequest) {
 
     let targetSessionId = sessionIdParam;
 
+    const adminSession = await requireAdminRequest(req);
+
     if (!targetSessionId && orderNumberParam) {
       const existing = await prisma.order.findFirst({
         where: {
-          orderNumber: { equals: orderNumberParam, mode: "insensitive" },
+          orderNumber: { equals: orderNumberParam.trim(), mode: "insensitive" },
         },
         include: { items: true },
       });
@@ -24,13 +28,14 @@ export async function GET(req: NextRequest) {
           { status: 404 }
         );
       }
+      const safeOrder = adminSession ? existing : sanitizePublicOrder(existing);
       if (existing.paymentStatus === "PAID") {
-        return NextResponse.json({ paid: true, order: existing });
+        return NextResponse.json({ paid: true, order: safeOrder });
       }
       if (existing.paymentIntentId.startsWith("cs_")) {
         targetSessionId = existing.paymentIntentId;
       } else {
-        return NextResponse.json({ paid: false, order: existing });
+        return NextResponse.json({ paid: false, order: safeOrder });
       }
     }
 
@@ -74,10 +79,22 @@ export async function GET(req: NextRequest) {
         },
         include: { items: true },
       });
-      return NextResponse.json({ paid: true, order: updated });
+      return NextResponse.json({
+        paid: true,
+        order:
+          adminSession || sessionIdParam
+            ? updated
+            : sanitizePublicOrder(updated),
+      });
     }
 
-    return NextResponse.json({ paid: false, order });
+    return NextResponse.json({
+      paid: false,
+      order:
+        adminSession || sessionIdParam
+          ? order
+          : sanitizePublicOrder(order),
+    });
   } catch (err) {
     console.error("Stripe verification error:", err);
     return NextResponse.json(

@@ -1,11 +1,61 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma, getFullDatabaseState } from "@kwality/shared/prisma";
+import { requireAdminRequest, verifySameOrigin } from "@/lib/adminServerAuth";
+
+export const dynamic = "force-dynamic";
+
+const ALLOWED_ORDER_STATUSES = new Set([
+  "PAID",
+  "ACCEPTED",
+  "PREPARING",
+  "READY",
+  "DRIVER_ASSIGNED",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+  "COMPLETED",
+  "CANCELLED",
+  "REFUNDED",
+]);
+
+const ALLOWED_CATERING_STATUSES = new Set([
+  "NEW",
+  "CONTACTED",
+  "QUOTED",
+  "CONFIRMED",
+  "ARCHIVED",
+]);
+
+const ALLOWED_BRANCHES = new Set(["california-ave", "panama-ln"]);
 
 export async function POST(req: NextRequest) {
+  if (!verifySameOrigin(req)) {
+    return NextResponse.json(
+      { error: "Forbidden: Cross-origin request denied." },
+      { status: 403, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  const session = await requireAdminRequest(req);
+  if (!session) {
+    return NextResponse.json(
+      { error: "Unauthorized: Admin authentication required." },
+      { status: 401, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
   const body = await req.json();
 
   switch (body.action) {
     case "UPDATE_ORDER_STATUS": {
+      if (
+        typeof body.orderId !== "string" ||
+        !ALLOWED_ORDER_STATUSES.has(String(body.status))
+      ) {
+        return NextResponse.json(
+          { error: "Invalid orderId or status." },
+          { status: 400 }
+        );
+      }
       await prisma.order.update({
         where: { id: body.orderId },
         data: {
@@ -16,6 +66,15 @@ export async function POST(req: NextRequest) {
       break;
     }
     case "ASSIGN_DRIVER": {
+      if (
+        typeof body.orderId !== "string" ||
+        typeof body.driverId !== "string"
+      ) {
+        return NextResponse.json(
+          { error: "Invalid orderId or driverId." },
+          { status: 400 }
+        );
+      }
       const [order, driver] = await Promise.all([
         prisma.order.findUnique({ where: { id: body.orderId } }),
         prisma.driver.findUnique({ where: { id: body.driverId } }),
@@ -44,6 +103,9 @@ export async function POST(req: NextRequest) {
       break;
     }
     case "TOGGLE_BRANCH_PAUSE": {
+      if (!ALLOWED_BRANCHES.has(String(body.branchId))) {
+        return NextResponse.json({ error: "Invalid branchId." }, { status: 400 });
+      }
       const branch = await prisma.branch.findUnique({
         where: { id: body.branchId },
       });
@@ -56,6 +118,15 @@ export async function POST(req: NextRequest) {
       break;
     }
     case "TOGGLE_MENU_BRANCH": {
+      if (
+        typeof body.itemId !== "string" ||
+        !ALLOWED_BRANCHES.has(String(body.branchId))
+      ) {
+        return NextResponse.json(
+          { error: "Invalid itemId or branchId." },
+          { status: 400 }
+        );
+      }
       const item = await prisma.menuItem.findUnique({
         where: { id: body.itemId },
       });
@@ -72,6 +143,15 @@ export async function POST(req: NextRequest) {
       break;
     }
     case "UPDATE_CATERING_STATUS": {
+      if (
+        typeof body.enquiryId !== "string" ||
+        !ALLOWED_CATERING_STATUSES.has(String(body.status))
+      ) {
+        return NextResponse.json(
+          { error: "Invalid enquiryId or status." },
+          { status: 400 }
+        );
+      }
       await prisma.cateringEnquiry.update({
         where: { id: body.enquiryId },
         data: { status: body.status },
@@ -79,6 +159,9 @@ export async function POST(req: NextRequest) {
       break;
     }
     case "TOGGLE_COUPON": {
+      if (typeof body.couponId !== "string") {
+        return NextResponse.json({ error: "Invalid couponId." }, { status: 400 });
+      }
       const cpn = await prisma.coupon.findUnique({
         where: { id: body.couponId },
       });
@@ -91,6 +174,9 @@ export async function POST(req: NextRequest) {
       break;
     }
     case "TOGGLE_DRIVER_VERIFY": {
+      if (typeof body.driverId !== "string") {
+        return NextResponse.json({ error: "Invalid driverId." }, { status: 400 });
+      }
       const drv = await prisma.driver.findUnique({
         where: { id: body.driverId },
       });
@@ -107,5 +193,7 @@ export async function POST(req: NextRequest) {
   }
 
   const db = await getFullDatabaseState();
-  return NextResponse.json(db);
+  return NextResponse.json(db, {
+    headers: { "Cache-Control": "private, no-store, max-age=0" },
+  });
 }
