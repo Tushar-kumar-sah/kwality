@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminEnvConfig, signAdminSessionToken } from "@/lib/adminToken";
+import { signAdminSessionToken } from "@/lib/adminToken";
 import {
   buildAdminCookieOptions,
   checkLoginRateLimit,
   clearLoginRateLimit,
   getClientIp,
   recordFailedLogin,
+  resolveEffectiveAdminConfig,
   verifyAdminCredentials,
   verifySameOrigin,
 } from "@/lib/adminServerAuth";
@@ -20,7 +21,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const cfg = getAdminEnvConfig();
+  const cfg = await resolveEffectiveAdminConfig({ bypassCache: true });
   if (!cfg.configured) {
     return NextResponse.json(
       {
@@ -71,7 +72,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const auth = verifyAdminCredentials(adminId, password);
+  const auth = await verifyAdminCredentials(adminId, password, cfg);
   if (!auth.ok) {
     const failState = recordFailedLogin(ip);
     // Small constant delay on failed attempts to slow automated password guessing
@@ -109,7 +110,7 @@ export async function POST(req: NextRequest) {
 
   clearLoginRateLimit(ip);
 
-  const token = await signAdminSessionToken(auth.subject);
+  const token = await signAdminSessionToken(auth.subject, cfg);
   if (!token) {
     return NextResponse.json(
       { error: "Unable to issue admin session token." },

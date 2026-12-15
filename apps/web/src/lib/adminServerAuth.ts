@@ -1,11 +1,13 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
+import { prisma } from "@kwality/shared/prisma";
 import {
   ADMIN_COOKIE_NAME,
   ADMIN_SESSION_TTL_SECONDS,
   getAdminEnvConfig,
   verifyAdminSessionToken,
+  type AdminAuthConfig,
   type AdminSessionPayload,
 } from "./adminToken";
 
@@ -138,11 +140,81 @@ function verifyScryptHash(password: string, encodedHash: string): boolean {
   }
 }
 
-export function verifyAdminCredentials(
+const DB_CONFIG_CACHE_TTL_MS = 5000;
+
+const globalConfigCache = globalThis as unknown as {
+  __kwalityAdminDbConfigCache?: {
+    value: AdminAuthConfig;
+    expiresAt: number;
+  };
+};
+
+export function clearAdminConfigCache() {
+  globalConfigCache.__kwalityAdminDbConfigCache = undefined;
+}
+
+export async function resolveEffectiveAdminConfig(options?: {
+  bypassCache?: boolean;
+}): Promise<AdminAuthConfig> {
+  const envCfg = getAdminEnvConfig();
+  if (envCfg.configured) {
+    return envCfg;
+  }
+
+  const now = Date.now();
+  const cached = globalConfigCache.__kwalityAdminDbConfigCache;
+  if (!options?.bypassCache && cached && cached.expiresAt > now) {
+    return cached.value;
+  }
+
+  try {
+    const rows = await prisma.$queryRaw<
+      Array<{ adminId: string; passwordHash: string; active: boolean }>
+    >`
+      SELECT "adminId", "passwordHash", "active"
+      FROM "AdminAccess"
+      WHERE "id" = 'primary' AND "active" = true
+      LIMIT 1
+    `;
+
+    const row = rows[0];
+    if (row && row.active && row.passwordHash?.trim()) {
+      const cleanId = row.adminId?.trim().toLowerCase() || "";
+      const dbCfg: AdminAuthConfig = {
+        configured: true,
+        hasPassword: false,
+        hasPasswordHash: true,
+        password: "",
+        passwordHash: row.passwordHash.trim(),
+        adminId: cleanId,
+        requiresId: Boolean(cleanId),
+        explicitSecret: envCfg.explicitSecret,
+      };
+      globalConfigCache.__kwalityAdminDbConfigCache = {
+        value: dbCfg,
+        expiresAt: now + DB_CONFIG_CACHE_TTL_MS,
+      };
+      return dbCfg;
+    }
+    // Query succeeded with no active DB record: cache negative result briefly and fail closed
+    globalConfigCache.__kwalityAdminDbConfigCache = {
+      value: envCfg,
+      expiresAt: now + DB_CONFIG_CACHE_TTL_MS,
+    };
+    return envCfg;
+  } catch (err) {
+    console.error("Failed to load AdminAccess record from database:", err);
+    // Do not cache transient DB errors so the next request can recover immediately
+    return envCfg;
+  }
+}
+
+export async function verifyAdminCredentials(
   idInput: string | undefined,
-  passwordInput: string
-): { ok: boolean; subject: string } {
-  const cfg = getAdminEnvConfig();
+  passwordInput: string,
+  cfgOverride?: AdminAuthConfig
+): Promise<{ ok: boolean; subject: string }> {
+  const cfg = cfgOverride ?? (await resolveEffectiveAdminConfig({ bypassCache: true }));
   if (!cfg.configured || !passwordInput) {
     return { ok: false, subject: "" };
   }
@@ -205,13 +277,17 @@ export async function requireAdminRequest(
   req: NextRequest
 ): Promise<AdminSessionPayload | null> {
   const token = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
-  return verifyAdminSessionToken(token);
+  if (!token) return null;
+  const cfg = await resolveEffectiveAdminConfig();
+  return verifyAdminSessionToken(token, cfg);
 }
 
 export async function getServerAdminSession(): Promise<AdminSessionPayload | null> {
   const store = await cookies();
   const token = store.get(ADMIN_COOKIE_NAME)?.value;
-  return verifyAdminSessionToken(token);
+  if (!token) return null;
+  const cfg = await resolveEffectiveAdminConfig();
+  return verifyAdminSessionToken(token, cfg);
 }
 
 export function buildAdminCookieOptions(req?: NextRequest) {

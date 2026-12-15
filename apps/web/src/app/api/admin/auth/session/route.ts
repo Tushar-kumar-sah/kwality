@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminEnvConfig } from "@/lib/adminToken";
-import { requireAdminRequest } from "@/lib/adminServerAuth";
+import {
+  requireAdminRequest,
+  resolveEffectiveAdminConfig,
+} from "@/lib/adminServerAuth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const cfg = getAdminEnvConfig();
-  const session = await requireAdminRequest(req);
+  const [cfg, session] = await Promise.all([
+    resolveEffectiveAdminConfig(),
+    requireAdminRequest(req),
+  ]);
 
   return NextResponse.json(
     {

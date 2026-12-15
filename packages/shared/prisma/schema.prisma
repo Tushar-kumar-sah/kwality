@@ -147,3 +147,11 @@ model StaffMember {
   branchAccess String
   active       Boolean @default(true)
 }
+
+model AdminAccess {
+  id           String   @id
+  adminId      String
+  passwordHash String
+  active       Boolean  @default(true)
+  updatedAt    DateTime @updatedAt
+}

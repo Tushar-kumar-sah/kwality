@@ -12,7 +12,18 @@ export interface AdminSessionPayload {
   jti: string;
 }
 
-export function getAdminEnvConfig() {
+export interface AdminAuthConfig {
+  configured: boolean;
+  hasPassword: boolean;
+  hasPasswordHash: boolean;
+  password: string;
+  passwordHash: string;
+  adminId: string;
+  requiresId: boolean;
+  explicitSecret: string;
+}
+
+export function getAdminEnvConfig(): AdminAuthConfig {
   const password = process.env.ADMIN_PASSWORD?.trim() || "";
   const passwordHash = process.env.ADMIN_PASSWORD_HASH?.trim() || "";
   const adminId = (
@@ -62,8 +73,9 @@ async function sha256Bytes(input: string): Promise<Uint8Array<ArrayBuffer>> {
   return new Uint8Array(digest);
 }
 
-async function computePasswordVersion(): Promise<string> {
-  const cfg = getAdminEnvConfig();
+async function computePasswordVersion(
+  cfg: AdminAuthConfig = getAdminEnvConfig()
+): Promise<string> {
   if (!cfg.configured) return "";
   const material = cfg.passwordHash || cfg.password;
   const bytes = await sha256Bytes(`kwality-pwv-v1:${material}`);
@@ -72,13 +84,14 @@ async function computePasswordVersion(): Promise<string> {
     .join("");
 }
 
-async function getHmacKey(): Promise<CryptoKey | null> {
-  const cfg = getAdminEnvConfig();
+async function getHmacKey(
+  cfg: AdminAuthConfig = getAdminEnvConfig()
+): Promise<CryptoKey | null> {
   if (!cfg.configured) return null;
 
   let secretMaterial = cfg.explicitSecret;
   if (!secretMaterial) {
-    // Derive an instance-consistent high-entropy secret from private server-only env vars
+    // Derive an instance-consistent high-entropy secret from private server-only credentials/env
     const entropy = [
       cfg.passwordHash || cfg.password,
       process.env.SUPABASE_SECRET_KEY || "",
@@ -99,12 +112,15 @@ async function getHmacKey(): Promise<CryptoKey | null> {
   );
 }
 
-export async function signAdminSessionToken(subject: string): Promise<string | null> {
-  const cfg = getAdminEnvConfig();
+export async function signAdminSessionToken(
+  subject: string,
+  cfgOverride?: AdminAuthConfig
+): Promise<string | null> {
+  const cfg = cfgOverride ?? getAdminEnvConfig();
   if (!cfg.configured) return null;
 
-  const key = await getHmacKey();
-  const pwv = await computePasswordVersion();
+  const key = await getHmacKey(cfg);
+  const pwv = await computePasswordVersion(cfg);
   if (!key || !pwv) return null;
 
   const now = Math.floor(Date.now() / 1000);
@@ -136,18 +152,19 @@ export async function signAdminSessionToken(subject: string): Promise<string | n
 }
 
 export async function verifyAdminSessionToken(
-  token: string | undefined | null
+  token: string | undefined | null,
+  cfgOverride?: AdminAuthConfig
 ): Promise<AdminSessionPayload | null> {
   if (!token || typeof token !== "string") return null;
 
-  const cfg = getAdminEnvConfig();
+  const cfg = cfgOverride ?? getAdminEnvConfig();
   if (!cfg.configured) return null;
 
   const parts = token.split(".");
   if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
 
   const [payloadB64, sigB64] = parts;
-  const key = await getHmacKey();
+  const key = await getHmacKey(cfg);
   if (!key) return null;
 
   try {
@@ -176,7 +193,7 @@ export async function verifyAdminSessionToken(
     const now = Math.floor(Date.now() / 1000);
     if (payload.exp <= now) return null;
 
-    const expectedPwv = await computePasswordVersion();
+    const expectedPwv = await computePasswordVersion(cfg);
     if (!expectedPwv || payload.pwv !== expectedPwv) {
       return null;
     }
