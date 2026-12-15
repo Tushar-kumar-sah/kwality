@@ -45,6 +45,48 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  async headers() {
+    const adminSecurityHeaders = [
+      {
+        key: "X-Robots-Tag",
+        value: "noindex, nofollow, noarchive, nosnippet",
+      },
+      {
+        key: "Cache-Control",
+        value: "private, no-store, max-age=0, must-revalidate",
+      },
+      {
+        key: "Pragma",
+        value: "no-cache",
+      },
+      {
+        key: "X-Frame-Options",
+        value: "DENY",
+      },
+      {
+        key: "X-Content-Type-Options",
+        value: "nosniff",
+      },
+      {
+        key: "Referrer-Policy",
+        value: "same-origin",
+      },
+    ];
+    return [
+      {
+        source: "/admin",
+        headers: adminSecurityHeaders,
+      },
+      {
+        source: "/admin/:path*",
+        headers: adminSecurityHeaders,
+      },
+      {
+        source: "/api/admin/:path*",
+        headers: adminSecurityHeaders,
+      },
+    ];
+  },
   webpack: (config, { isServer }) => {
     if (isServer) {
       config.plugins.push({
