@@ -5,11 +5,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import type { Order } from "@kwality/shared";
+import type { BranchId, Order } from "@kwality/shared";
 import { OwnerHeader } from "../components/OwnerHeader";
 import { useOwnerApp } from "../context/OwnerAppContext";
 import { useResponsive } from "../hooks/useResponsive";
@@ -21,6 +22,16 @@ export function DispatchScreen() {
   const { horizontalPadding, maxContainerWidth, isCompact } = useResponsive();
 
   const [assigningOrder, setAssigningOrder] = useState<Order | null>(null);
+  const [showAddDriver, setShowAddDriver] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [newVehicle, setNewVehicle] = useState("");
+  const [newPlate, setNewPlate] = useState("");
+  const [newBranch, setNewBranch] = useState<BranchId>("california-ave");
+  const [newPin, setNewPin] = useState("");
+
+  const [pinTargetId, setPinTargetId] = useState<string | null>(null);
+  const [pinDraft, setPinDraft] = useState("");
 
   const drivers = db?.drivers ?? [];
   const availableDrivers = drivers.filter((d) => d.status === "AVAILABLE");
@@ -157,9 +168,18 @@ export function DispatchScreen() {
 
           {/* Driver Fleet & Verification */}
           <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>
-              Driver Fleet ({drivers.length})
-            </Text>
+            <View style={styles.rowBetween}>
+              <Text style={styles.sectionTitle}>
+                Driver Fleet ({drivers.length})
+              </Text>
+              <TouchableOpacity
+                onPress={() => setShowAddDriver(true)}
+                style={styles.addFleetBtn}
+              >
+                <Ionicons name="person-add" size={13} color={OWNER_COLORS.white} />
+                <Text style={styles.addFleetText}>Add Driver</Text>
+              </TouchableOpacity>
+            </View>
 
             <View style={styles.listGap}>
               {drivers.map((d) => (
@@ -208,40 +228,57 @@ export function DispatchScreen() {
                     <Text style={styles.metricsText}>
                       {d.completedDeliveries} deliveries • ⭐ {d.rating}
                     </Text>
-                    <TouchableOpacity
-                      disabled={mutating}
-                      onPress={() =>
-                        void mutate({
-                          action: "TOGGLE_DRIVER_VERIFY",
-                          driverId: d.id,
-                        })
-                      }
-                      style={[
-                        styles.verifyBtn,
-                        d.verified ? styles.verifiedBg : styles.pendingVerifyBg,
-                      ]}
-                    >
-                      <Ionicons
-                        name={d.verified ? "checkmark-circle" : "time-outline"}
-                        size={14}
-                        color={
-                          d.verified ? OWNER_COLORS.emerald : OWNER_COLORS.red
-                        }
-                      />
-                      <Text
-                        style={[
-                          styles.verifyText,
-                          {
-                            color: d.verified
-                              ? OWNER_COLORS.emerald
-                              : OWNER_COLORS.red,
-                          },
-                        ]}
-                        numberOfLines={1}
+                    <View style={styles.driverActionsRow}>
+                      <TouchableOpacity
+                        disabled={mutating}
+                        onPress={() => {
+                          setPinTargetId(d.id);
+                          setPinDraft("");
+                        }}
+                        style={styles.pinBtn}
                       >
-                        {d.verified ? "Verified" : "Approve Driver"}
-                      </Text>
-                    </TouchableOpacity>
+                        <Ionicons
+                          name="keypad-outline"
+                          size={13}
+                          color={OWNER_COLORS.ink}
+                        />
+                        <Text style={styles.pinBtnText}>PIN</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        disabled={mutating}
+                        onPress={() =>
+                          void mutate({
+                            action: "TOGGLE_DRIVER_VERIFY",
+                            driverId: d.id,
+                          })
+                        }
+                        style={[
+                          styles.verifyBtn,
+                          d.verified ? styles.verifiedBg : styles.pendingVerifyBg,
+                        ]}
+                      >
+                        <Ionicons
+                          name={d.verified ? "checkmark-circle" : "time-outline"}
+                          size={14}
+                          color={
+                            d.verified ? OWNER_COLORS.emerald : OWNER_COLORS.red
+                          }
+                        />
+                        <Text
+                          style={[
+                            styles.verifyText,
+                            {
+                              color: d.verified
+                                ? OWNER_COLORS.emerald
+                                : OWNER_COLORS.red,
+                            },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {d.verified ? "Verified" : "Approve Driver"}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 </View>
               ))}
@@ -303,6 +340,159 @@ export function DispatchScreen() {
                 </TouchableOpacity>
               ))}
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Add Driver Modal */}
+      <Modal
+        visible={showAddDriver}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowAddDriver(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.modalTitle}>Add Fleet Driver</Text>
+              <TouchableOpacity onPress={() => setShowAddDriver(false)}>
+                <Ionicons name="close" size={20} color={OWNER_COLORS.ink} />
+              </TouchableOpacity>
+            </View>
+
+            <TextInput
+              value={newName}
+              onChangeText={setNewName}
+              placeholder="Full Name"
+              placeholderTextColor="#9A8984"
+              style={styles.modalInput}
+            />
+            <TextInput
+              value={newPhone}
+              onChangeText={setNewPhone}
+              placeholder="Phone e.g. (661) 555-0199"
+              placeholderTextColor="#9A8984"
+              keyboardType="phone-pad"
+              style={styles.modalInput}
+            />
+            <TextInput
+              value={newVehicle}
+              onChangeText={setNewVehicle}
+              placeholder="Vehicle e.g. Toyota Camry (Silver)"
+              placeholderTextColor="#9A8984"
+              style={styles.modalInput}
+            />
+            <TextInput
+              value={newPlate}
+              onChangeText={setNewPlate}
+              placeholder="License Plate e.g. 9KWAL01"
+              placeholderTextColor="#9A8984"
+              autoCapitalize="characters"
+              style={styles.modalInput}
+            />
+            <TextInput
+              value={newPin}
+              onChangeText={setNewPin}
+              placeholder="4–8 Digit Driver Login PIN"
+              placeholderTextColor="#9A8984"
+              keyboardType="number-pad"
+              secureTextEntry
+              style={styles.modalInput}
+            />
+
+            <View style={styles.branchRow}>
+              {(["california-ave", "panama-ln"] as const).map((bId) => (
+                <TouchableOpacity
+                  key={bId}
+                  onPress={() => setNewBranch(bId)}
+                  style={[
+                    styles.branchChoiceBtn,
+                    newBranch === bId && styles.branchChoiceActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.branchChoiceText,
+                      newBranch === bId && { color: OWNER_COLORS.white },
+                    ]}
+                  >
+                    {bId === "california-ave" ? "California Ave" : "Panama Lane"}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <TouchableOpacity
+              disabled={mutating}
+              onPress={async () => {
+                const ok = await mutate({
+                  action: "CREATE_DRIVER",
+                  name: newName,
+                  phone: newPhone,
+                  vehicle: newVehicle,
+                  licensePlate: newPlate,
+                  branchId: newBranch,
+                  pin: newPin,
+                });
+                if (ok) {
+                  setNewName("");
+                  setNewPhone("");
+                  setNewVehicle("");
+                  setNewPlate("");
+                  setNewPin("");
+                  setShowAddDriver(false);
+                }
+              }}
+              style={styles.submitModalBtn}
+            >
+              <Text style={styles.submitModalText}>Create &amp; Verify Driver</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Reset Driver PIN Modal */}
+      <Modal
+        visible={Boolean(pinTargetId)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPinTargetId(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.modalTitle}>Set Driver Login PIN</Text>
+              <TouchableOpacity onPress={() => setPinTargetId(null)}>
+                <Ionicons name="close" size={20} color={OWNER_COLORS.ink} />
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              value={pinDraft}
+              onChangeText={setPinDraft}
+              placeholder="Enter new 4–8 digit PIN"
+              placeholderTextColor="#9A8984"
+              keyboardType="number-pad"
+              secureTextEntry
+              style={styles.modalInput}
+            />
+            <TouchableOpacity
+              disabled={mutating}
+              onPress={async () => {
+                if (!pinTargetId) return;
+                const ok = await mutate({
+                  action: "SET_DRIVER_PIN",
+                  driverId: pinTargetId,
+                  pin: pinDraft,
+                });
+                if (ok) {
+                  setPinDraft("");
+                  setPinTargetId(null);
+                }
+              }}
+              style={styles.submitModalBtn}
+            >
+              <Text style={styles.submitModalText}>Save New Driver PIN</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -518,5 +708,85 @@ const styles = StyleSheet.create({
     padding: 12,
     borderWidth: 1,
     borderColor: OWNER_COLORS.border,
+  },
+  addFleetBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: OWNER_COLORS.red,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    minHeight: 32,
+  },
+  addFleetText: {
+    color: OWNER_COLORS.white,
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  driverActionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  pinBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: OWNER_COLORS.white,
+    borderColor: OWNER_COLORS.border,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    minHeight: 30,
+  },
+  pinBtnText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: OWNER_COLORS.ink,
+  },
+  modalInput: {
+    backgroundColor: OWNER_COLORS.white,
+    borderWidth: 1,
+    borderColor: OWNER_COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 44,
+    fontSize: 13,
+    color: OWNER_COLORS.ink,
+  },
+  branchRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  branchChoiceBtn: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: 10,
+    backgroundColor: OWNER_COLORS.white,
+    borderWidth: 1,
+    borderColor: OWNER_COLORS.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  branchChoiceActive: {
+    backgroundColor: OWNER_COLORS.burgundyDark,
+    borderColor: OWNER_COLORS.burgundyDark,
+  },
+  branchChoiceText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: OWNER_COLORS.ink,
+  },
+  submitModalBtn: {
+    backgroundColor: OWNER_COLORS.red,
+    borderRadius: 12,
+    minHeight: 46,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  submitModalText: {
+    color: OWNER_COLORS.white,
+    fontSize: 14,
+    fontWeight: "800",
   },
 });

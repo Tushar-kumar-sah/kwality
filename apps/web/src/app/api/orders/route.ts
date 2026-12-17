@@ -1,13 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@kwality/shared/prisma";
 import { requireAdminRequest, verifySameOrigin } from "@/lib/adminServerAuth";
-import { sanitizePublicOrder } from "@/lib/publicOrder";
+import { sanitizePublicOrder, type PublicTrackingExtra } from "@/lib/publicOrder";
 import {
   createValidatedOrder,
   type CheckoutPayload,
 } from "@/lib/orderBuilder";
 
 export const dynamic = "force-dynamic";
+
+const LIVE_TRACK_STATUSES = new Set([
+  "DRIVER_ASSIGNED",
+  "PICKED_UP",
+  "OUT_FOR_DELIVERY",
+]);
 
 export async function GET(req: NextRequest) {
   const orderNumber = req.nextUrl.searchParams.get("orderNumber");
@@ -28,8 +34,37 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ order: found });
     }
 
-    // Public tracking returns status, schedule, items, and totals only (never customer PII or Stripe IDs)
-    return NextResponse.json({ order: sanitizePublicOrder(found) });
+    const extra: PublicTrackingExtra = {};
+    const branch = await prisma.branch.findUnique({ where: { id: found.branchId } });
+    if (branch) {
+      extra.pickupLocation = {
+        name: branch.shortName,
+        address: branch.address,
+        cityStateZip: branch.cityStateZip,
+        lat: branch.lat,
+        lng: branch.lng,
+        phone: branch.phone,
+      };
+    }
+    if (found.driverId && LIVE_TRACK_STATUSES.has(found.status)) {
+      const drv = await prisma.driver.findUnique({
+        where: { id: found.driverId },
+        select: { name: true, currentLat: true, currentLng: true, lastLocationAt: true },
+      });
+      if (drv) {
+        extra.driverFirstName = drv.name.split(" ")[0];
+        if (typeof drv.currentLat === "number" && typeof drv.currentLng === "number") {
+          extra.driverLocation = {
+            lat: drv.currentLat,
+            lng: drv.currentLng,
+            lastLocationAt: drv.lastLocationAt?.toISOString(),
+          };
+        }
+      }
+    }
+
+    // Public tracking returns status, schedule, items, totals, and active delivery tracking only (never customer PII or Stripe IDs)
+    return NextResponse.json({ order: sanitizePublicOrder(found, extra) });
   }
 
   // Listing all orders across customers requires admin authentication

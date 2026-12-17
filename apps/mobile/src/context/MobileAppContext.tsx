@@ -5,7 +5,7 @@ import React, {
   useEffect,
   useState,
 } from "react";
-import { NativeModules, Platform } from "react-native";
+import { NativeModules, Platform, TurboModuleRegistry } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   INITIAL_DB,
@@ -58,14 +58,23 @@ interface MobileAppContextValue {
 
 const STORAGE_KEY = "kwality_mobile_app_v1";
 
+const PRODUCTION_API_URL = "https://www.kwalitybakersfield.com";
+
 function resolveApiBaseUrl(): string {
   const envUrl = process.env.EXPO_PUBLIC_API_URL;
   if (envUrl) return envUrl.replace(/\/$/, "");
+  if (typeof __DEV__ !== "undefined" && !__DEV__) {
+    return PRODUCTION_API_URL;
+  }
   if (Platform.OS === "web") return "http://localhost:3000";
 
   // Extract Metro bundler host IP so Expo Go on physical devices hits port 3000 automatically
   try {
+    const turboSource = TurboModuleRegistry.get<{
+      getConstants?: () => { scriptURL?: string };
+    }>("SourceCode");
     const scriptURL: string | undefined =
+      turboSource?.getConstants?.()?.scriptURL ||
       NativeModules?.SourceCode?.scriptURL;
     if (scriptURL) {
       const host = scriptURL.split("://")[1]?.split(":")[0];
@@ -78,7 +87,7 @@ function resolveApiBaseUrl(): string {
   }
   return Platform.OS === "android"
     ? "http://10.0.2.2:3000"
-    : "http://localhost:3000";
+    : PRODUCTION_API_URL;
 }
 
 const MobileAppContext = createContext<MobileAppContextValue | null>(null);

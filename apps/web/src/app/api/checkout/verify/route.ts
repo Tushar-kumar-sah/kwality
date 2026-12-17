@@ -3,6 +3,7 @@ import { prisma } from "@kwality/shared/prisma";
 import { requireAdminRequest } from "@/lib/adminServerAuth";
 import { sanitizePublicOrder } from "@/lib/publicOrder";
 import { getStripeClient } from "@/lib/stripe";
+import { notifyCustomerOrder, notifyOwners } from "@/lib/pushNotifications";
 
 export const dynamic = "force-dynamic";
 
@@ -67,6 +68,7 @@ export async function GET(req: NextRequest) {
           ? session.payment_intent
           : session.id;
 
+      const newlyPaid = order.paymentStatus !== "PAID";
       const updated = await prisma.order.update({
         where: { id: order.id },
         data: {
@@ -79,6 +81,21 @@ export async function GET(req: NextRequest) {
         },
         include: { items: true },
       });
+      if (newlyPaid) {
+        void Promise.all([
+          notifyOwners(
+            `New Paid Order #${updated.orderNumber}`,
+            `${updated.orderType} • $${updated.total.toFixed(2)} — ${updated.customerName}`,
+            { type: "ORDER_PAID", orderNumber: updated.orderNumber }
+          ),
+          notifyCustomerOrder(
+            updated.orderNumber,
+            `Order #${updated.orderNumber} Confirmed`,
+            "Your payment is confirmed and the Kwality kitchen has received your order.",
+            { type: "ORDER_STATUS", orderNumber: updated.orderNumber, status: updated.status }
+          ),
+        ]);
+      }
       return NextResponse.json({
         paid: true,
         order:

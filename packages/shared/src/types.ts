@@ -95,6 +95,9 @@ export interface Order {
   customerEmail: string;
   orderType: OrderType;
   deliveryAddress?: string;
+  deliveryLat?: number;
+  deliveryLng?: number;
+  deliveryInstructions?: string;
   scheduledTime: string;
   items: OrderItem[];
   subtotal: number;
@@ -108,6 +111,8 @@ export interface Order {
   status: OrderStatus;
   driverId?: string;
   driverName?: string;
+  pickedUpAt?: string;
+  deliveredAt?: string;
   createdAt: string;
   updatedAt: string;
   notes?: string;
@@ -125,6 +130,9 @@ export interface Driver {
   completedDeliveries: number;
   rating: number;
   branchId: BranchId;
+  currentLat?: number;
+  currentLng?: number;
+  lastLocationAt?: string;
 }
 
 export interface Customer {

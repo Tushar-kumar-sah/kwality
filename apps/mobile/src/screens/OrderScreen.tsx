@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -80,9 +80,20 @@ export function OrderScreen() {
 
   // Tracker state
   const [trackQuery, setTrackQuery] = useState(lastOrderNumber);
-  const [trackedOrder, setTrackedOrder] = useState<Order | null>(
-    localOrders[0] ?? null
-  );
+  const [trackedOrder, setTrackedOrder] = useState<
+    (Order & {
+      driverFirstName?: string;
+      driverLocation?: { lat: number; lng: number; lastLocationAt?: string };
+      pickupLocation?: {
+        name: string;
+        address: string;
+        cityStateZip: string;
+        lat: number;
+        lng: number;
+        phone: string;
+      };
+    }) | null
+  >(localOrders[0] ?? null);
   const [trackingLoading, setTrackingLoading] = useState(false);
   const [trackError, setTrackError] = useState<string | null>(null);
 
@@ -117,60 +128,91 @@ export function OrderScreen() {
   const tax = Number((taxable * 0.0825).toFixed(2));
   const total = Number((taxable + tax + deliveryFee).toFixed(2));
 
-  const fetchTrackedOrder = async (code: string) => {
-    const clean = code.trim().toUpperCase();
-    if (!clean) return;
-    setTrackingLoading(true);
-    setTrackError(null);
-    try {
-      const verifyRes = await fetch(
-        `${apiBaseUrl}/api/checkout/verify?orderNumber=${encodeURIComponent(
-          clean
-        )}`
-      );
-      if (verifyRes.ok) {
-        const verifyData = await verifyRes.json();
-        if (verifyData.order) {
-          setTrackedOrder(verifyData.order);
-          setTrackingLoading(false);
-          return;
+  const fetchTrackedOrder = useCallback(
+    async (code: string, quiet = false) => {
+      const clean = code.trim().toUpperCase();
+      if (!clean) return;
+      if (!quiet) {
+        setTrackingLoading(true);
+        setTrackError(null);
+      }
+      try {
+        const verifyRes = await fetch(
+          `${apiBaseUrl}/api/checkout/verify?orderNumber=${encodeURIComponent(
+            clean
+          )}`
+        );
+        if (verifyRes.ok) {
+          const verifyData = await verifyRes.json();
+          if (verifyData.order) {
+            setTrackedOrder(verifyData.order);
+            if (!quiet) setTrackingLoading(false);
+            return;
+          }
         }
-      }
-      const res = await fetch(
-        `${apiBaseUrl}/api/orders?orderNumber=${encodeURIComponent(clean)}`
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (data.order) {
-          setTrackedOrder(data.order);
-          setTrackingLoading(false);
-          return;
+        const res = await fetch(
+          `${apiBaseUrl}/api/orders?orderNumber=${encodeURIComponent(clean)}`
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (data.order) {
+            setTrackedOrder(data.order);
+            if (!quiet) setTrackingLoading(false);
+            return;
+          }
         }
+        if (!quiet) {
+          const localMatch = localOrders.find(
+            (o) => o.orderNumber.toUpperCase() === clean
+          );
+          if (localMatch) {
+            setTrackedOrder(localMatch);
+          } else {
+            setTrackError(`Order #${clean} was not found.`);
+          }
+        }
+      } catch {
+        if (!quiet) {
+          const localMatch = localOrders.find(
+            (o) => o.orderNumber.toUpperCase() === clean
+          );
+          if (localMatch) {
+            setTrackedOrder(localMatch);
+          } else {
+            setTrackError("Unable to reach order tracker. Check connection.");
+          }
+        }
+      } finally {
+        if (!quiet) setTrackingLoading(false);
       }
-      const localMatch = localOrders.find(
-        (o) => o.orderNumber.toUpperCase() === clean
-      );
-      if (localMatch) {
-        setTrackedOrder(localMatch);
-      } else {
-        setTrackError(`Order #${clean} was not found.`);
-      }
-    } catch {
-      const localMatch = localOrders.find(
-        (o) => o.orderNumber.toUpperCase() === clean
-      );
-      if (localMatch) {
-        setTrackedOrder(localMatch);
-      } else {
-        setTrackError(`Order #${clean} not found locally.`);
-      }
-    } finally {
-      setTrackingLoading(false);
+    },
+    [apiBaseUrl, localOrders]
+  );
+
+  // Auto-poll live order tracking every 10s while in TRACK view on an active order
+  useEffect(() => {
+    if (mode !== "TRACK" || !trackedOrder?.orderNumber) return;
+    if (
+      ["DELIVERED", "COMPLETED", "CANCELLED", "REFUNDED"].includes(
+        trackedOrder.status
+      )
+    ) {
+      return;
     }
-  };
+    const timer = setInterval(() => {
+      void fetchTrackedOrder(trackedOrder.orderNumber, true);
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [fetchTrackedOrder, mode, trackedOrder?.orderNumber, trackedOrder?.status]);
 
   const handlePlaceOrder = async () => {
     if (items.length === 0 || submitting) return;
+    if (activeBranch?.isOrderingPaused) {
+      setCheckoutError(
+        `${activeBranch.shortName} has temporarily paused online ordering.`
+      );
+      return;
+    }
     if (!customerName.trim() || !customerPhone.trim()) {
       setCheckoutError("Please enter your name and phone number.");
       return;
@@ -208,60 +250,35 @@ export function OrderScreen() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error("API unavailable");
-      const data = await res.json();
-      if (data.order) {
-        saveLocalOrder(data.order);
-        setTrackedOrder(data.order);
-        setTrackQuery(data.order.orderNumber);
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        order?: Order;
+        url?: string;
+      };
+      if (!res.ok || !data.order) {
+        setCheckoutError(
+          data.error || `Unable to start checkout (${res.status}). Please retry.`
+        );
+        return;
       }
+
+      saveLocalOrder(data.order);
+      setTrackedOrder(data.order);
+      setTrackQuery(data.order.orderNumber);
+      clearCart();
+      setAppliedCode(null);
+      setCouponInput("");
+      setMode("TRACK");
+
       if (data.url) {
         await Linking.openURL(data.url);
       }
     } catch {
-      // Offline demo fallback so mobile user still receives an instant confirmation & tracking view
-      const demoOrder: Order = {
-        id: `ord-${Date.now()}`,
-        orderNumber: `KW${1100 + localOrders.length}`,
-        branchId,
-        customerName: customerName.trim(),
-        customerPhone: customerPhone.trim(),
-        customerEmail: customerEmail.trim() || "guest@example.com",
-        orderType,
-        deliveryAddress:
-          orderType === "DELIVERY" ? deliveryAddress.trim() : undefined,
-        scheduledTime: "ASAP (30–40 mins)",
-        items: items.map((i) => ({
-          menuItemId: i.menuItem.id,
-          name: i.menuItem.name,
-          quantity: i.quantity,
-          unitPrice: i.unitPrice,
-          variation: i.variation,
-          addons: i.addons,
-          spiceLevel: i.spiceLevel,
-          specialInstructions: i.specialInstructions,
-        })),
-        subtotal: Number(subtotal.toFixed(2)),
-        tax,
-        deliveryFee,
-        discount,
-        total,
-        couponCode: matchedCoupon?.code,
-        paymentStatus: "PAID",
-        paymentIntentId: `pi_mobile_${Date.now()}`,
-        status: "PAID",
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      saveLocalOrder(demoOrder);
-      setTrackedOrder(demoOrder);
-      setTrackQuery(demoOrder.orderNumber);
+      setCheckoutError(
+        `Cannot reach payment server (${apiBaseUrl}). Your bag is saved—please check your connection and try again.`
+      );
     } finally {
-      clearCart();
-      setAppliedCode(null);
-      setCouponInput("");
       setSubmitting(false);
-      setMode("TRACK");
     }
   };
 
@@ -605,6 +622,25 @@ export function OrderScreen() {
               </View>
 
               {/* Progress Steps */}
+              {trackedOrder.driverFirstName || trackedOrder.pickupLocation ? (
+                <View style={styles.liveMetaBox}>
+                  {trackedOrder.pickupLocation ? (
+                    <Text style={styles.liveMetaText}>
+                      Kitchen: {trackedOrder.pickupLocation.name} (
+                      {trackedOrder.pickupLocation.address})
+                    </Text>
+                  ) : null}
+                  {trackedOrder.driverFirstName ? (
+                    <Text style={styles.liveDriverText}>
+                      Driver {trackedOrder.driverFirstName} is handling your delivery
+                      {trackedOrder.driverLocation
+                        ? ` • Live GPS (${trackedOrder.driverLocation.lat.toFixed(3)}, ${trackedOrder.driverLocation.lng.toFixed(3)})`
+                        : ""}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+
               <View style={styles.stepsList}>
                 {TRACK_STAGES.map((st, idx) => {
                   const activeIdx = getStageIndex(trackedOrder.status);
@@ -979,6 +1015,26 @@ const styles = StyleSheet.create({
   stepsList: {
     marginTop: 8,
     gap: 10,
+  },
+  liveMetaBox: {
+    backgroundColor: KWALITY_COLORS.ivory,
+    borderWidth: 1,
+    borderColor: KWALITY_COLORS.border,
+    borderRadius: 12,
+    padding: 10,
+    gap: 4,
+    marginTop: 6,
+    marginBottom: 4,
+  },
+  liveMetaText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: KWALITY_COLORS.ink,
+  },
+  liveDriverText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: KWALITY_COLORS.red,
   },
   stepRow: {
     flexDirection: "row",

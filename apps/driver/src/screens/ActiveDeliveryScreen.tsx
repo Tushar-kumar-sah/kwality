@@ -3,6 +3,7 @@ import {
   Alert,
   Image,
   Linking,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -30,9 +31,42 @@ function getStepIndex(status: string): number {
   return idx >= 0 ? idx : 0;
 }
 
-function openMapsForAddress(address: string) {
-  const url = `https://maps.google.com/?q=${encodeURIComponent(address)}`;
-  void Linking.openURL(url);
+function openNavigationPicker(opts: {
+  label: string;
+  address: string;
+  lat?: number;
+  lng?: number;
+}) {
+  const hasCoords =
+    typeof opts.lat === "number" &&
+    typeof opts.lng === "number" &&
+    Number.isFinite(opts.lat) &&
+    Number.isFinite(opts.lng);
+  const query = hasCoords
+    ? `${opts.lat},${opts.lng}`
+    : encodeURIComponent(opts.address);
+
+  const googleUrl = `https://www.google.com/maps/dir/?api=1&destination=${query}`;
+  const appleUrl = `http://maps.apple.com/?daddr=${query}&dirflg=d`;
+  const wazeUrl = `https://waze.com/ul?${
+    hasCoords ? `ll=${opts.lat},${opts.lng}` : `q=${encodeURIComponent(opts.address)}`
+  }&navigate=yes`;
+
+  if (Platform.OS === "ios") {
+    Alert.alert(`Navigate to ${opts.label}`, opts.address, [
+      { text: "Apple Maps", onPress: () => void Linking.openURL(appleUrl) },
+      { text: "Google Maps", onPress: () => void Linking.openURL(googleUrl) },
+      { text: "Waze", onPress: () => void Linking.openURL(wazeUrl) },
+      { text: "Cancel", style: "cancel" },
+    ]);
+    return;
+  }
+
+  Alert.alert(`Navigate to ${opts.label}`, opts.address, [
+    { text: "Google Maps", onPress: () => void Linking.openURL(googleUrl) },
+    { text: "Waze", onPress: () => void Linking.openURL(wazeUrl) },
+    { text: "Cancel", style: "cancel" },
+  ]);
 }
 
 function callNumber(phone: string) {
@@ -222,7 +256,14 @@ export function ActiveDeliveryScreen() {
                   <Text style={styles.locSub}>{pickupAddress}</Text>
                   <View style={styles.actionRow}>
                     <TouchableOpacity
-                      onPress={() => openMapsForAddress(pickupAddress)}
+                      onPress={() =>
+                        openNavigationPicker({
+                          label: branch?.shortName || "Kwality Kitchen",
+                          address: pickupAddress,
+                          lat: branch?.lat,
+                          lng: branch?.lng,
+                        })
+                      }
                       style={styles.outlineBtn}
                     >
                       <Ionicons
@@ -271,6 +312,13 @@ export function ActiveDeliveryScreen() {
                   </View>
                   <Text style={styles.locTitle}>{ord.customerName}</Text>
                   <Text style={styles.locSub}>{dropoffAddress}</Text>
+                  {ord.deliveryInstructions ? (
+                    <View style={styles.noteBox}>
+                      <Text style={styles.noteText}>
+                        Drop-off Info: {ord.deliveryInstructions}
+                      </Text>
+                    </View>
+                  ) : null}
                   {ord.notes ? (
                     <View style={styles.noteBox}>
                       <Text style={styles.noteText}>Note: {ord.notes}</Text>
@@ -278,7 +326,14 @@ export function ActiveDeliveryScreen() {
                   ) : null}
                   <View style={styles.actionRow}>
                     <TouchableOpacity
-                      onPress={() => openMapsForAddress(dropoffAddress)}
+                      onPress={() =>
+                        openNavigationPicker({
+                          label: ord.customerName,
+                          address: dropoffAddress,
+                          lat: ord.deliveryLat,
+                          lng: ord.deliveryLng,
+                        })
+                      }
                       style={styles.outlineBtn}
                     >
                       <Ionicons

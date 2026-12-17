@@ -54,9 +54,12 @@ model Order {
   customerName    String
   customerPhone   String
   customerEmail   String
-  orderType       String
-  deliveryAddress String?
-  scheduledTime   String
+  orderType            String
+  deliveryAddress      String?
+  deliveryLat          Float?
+  deliveryLng          Float?
+  deliveryInstructions String?
+  scheduledTime        String
   items           OrderItem[]
   subtotal        Float
   tax             Float
@@ -70,6 +73,8 @@ model Order {
   driverId        String?
   driverName      String?
   notes           String?
+  pickedUpAt      DateTime?
+  deliveredAt     DateTime?
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 }
@@ -98,8 +103,11 @@ model Driver {
   verified            Boolean @default(false)
   activeOrderId       String?
   completedDeliveries Int     @default(0)
-  rating              Float   @default(5.0)
+  rating              Float     @default(5.0)
   branchId            String
+  currentLat          Float?
+  currentLng          Float?
+  lastLocationAt      DateTime?
 }
 
 model Customer {
@@ -161,4 +169,13 @@ model DriverAccess {
   pinHash   String
   active    Boolean  @default(true)
   updatedAt DateTime @updatedAt
+}
+
+model DevicePushToken {
+  id            String   @id
+  role          String
+  targetId      String
+  expoPushToken String   @unique
+  platform      String
+  updatedAt     DateTime @updatedAt
 }

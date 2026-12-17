@@ -6,6 +6,7 @@ import {
   requireDriverRequest,
   verifySameOrigin,
 } from "@/lib/driverServerAuth";
+import { notifyCustomerOrder, notifyOwners } from "@/lib/pushNotifications";
 
 export const dynamic = "force-dynamic";
 
@@ -126,6 +127,17 @@ export async function POST(req: NextRequest) {
           },
         }),
       ]);
+      void notifyOwners(
+        `Driver Claimed #${order.orderNumber}`,
+        `${driver.name} accepted delivery for ${order.customerName}.`,
+        { type: "DRIVER_CLAIMED", orderNumber: order.orderNumber }
+      );
+      void notifyCustomerOrder(
+        order.orderNumber,
+        `Driver Assigned • #${order.orderNumber}`,
+        `${driver.name.split(" ")[0]} is heading to Kwality to pick up your order.`,
+        { type: "ORDER_STATUS", orderNumber: order.orderNumber, status: "DRIVER_ASSIGNED" }
+      );
       break;
     }
 
@@ -165,7 +177,7 @@ export async function POST(req: NextRequest) {
         await prisma.$transaction([
           prisma.order.update({
             where: { id: order.id },
-            data: { status: "DELIVERED" },
+            data: { status: "DELIVERED", deliveredAt: new Date() },
           }),
           prisma.driver.update({
             where: { id: driver.id },
@@ -176,11 +188,33 @@ export async function POST(req: NextRequest) {
             },
           }),
         ]);
+        void notifyOwners(
+          `Delivered #${order.orderNumber}`,
+          `${driver.name} delivered #${order.orderNumber} ($${order.total.toFixed(2)}).`,
+          { type: "ORDER_DELIVERED", orderNumber: order.orderNumber }
+        );
+        void notifyCustomerOrder(
+          order.orderNumber,
+          `Order #${order.orderNumber} Delivered!`,
+          "Enjoy your meal from Kwality Indian Cuisine & Ice Cream!",
+          { type: "ORDER_STATUS", orderNumber: order.orderNumber, status: "DELIVERED" }
+        );
       } else {
         await prisma.order.update({
           where: { id: order.id },
-          data: { status: body.status },
+          data: {
+            status: body.status,
+            ...(body.status === "PICKED_UP" ? { pickedUpAt: new Date() } : {}),
+          },
         });
+        void notifyCustomerOrder(
+          order.orderNumber,
+          body.status === "OUT_FOR_DELIVERY"
+            ? `Out for Delivery • #${order.orderNumber}`
+            : `Order Picked Up • #${order.orderNumber}`,
+          `${driver.name.split(" ")[0]} is on the way with your Kwality order.`,
+          { type: "ORDER_STATUS", orderNumber: order.orderNumber, status: body.status }
+        );
       }
       break;
     }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { prisma } from "@kwality/shared/prisma";
 import { getStripeClient } from "@/lib/stripe";
+import { notifyCustomerOrder, notifyOwners } from "@/lib/pushNotifications";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,11 @@ export async function POST(req: NextRequest) {
           where: orderId ? { id: orderId } : { paymentIntentId: session.id },
         });
         if (order) {
+          const newlyPaid = order.paymentStatus !== "PAID";
+          const nextStatus =
+            order.status === "PAYMENT_PENDING" || order.status === "CREATED"
+              ? "PAID"
+              : order.status;
           await prisma.order.update({
             where: { id: order.id },
             data: {
@@ -60,12 +66,24 @@ export async function POST(req: NextRequest) {
                 typeof session.payment_intent === "string"
                   ? session.payment_intent
                   : session.id,
-              status:
-                order.status === "PAYMENT_PENDING" || order.status === "CREATED"
-                  ? "PAID"
-                  : order.status,
+              status: nextStatus,
             },
           });
+          if (newlyPaid) {
+            void Promise.all([
+              notifyOwners(
+                `New Paid Order #${order.orderNumber}`,
+                `${order.orderType} • $${order.total.toFixed(2)} — ${order.customerName}`,
+                { type: "ORDER_PAID", orderNumber: order.orderNumber }
+              ),
+              notifyCustomerOrder(
+                order.orderNumber,
+                `Order #${order.orderNumber} Confirmed`,
+                "Your payment is confirmed and the Kwality kitchen has received your order.",
+                { type: "ORDER_STATUS", orderNumber: order.orderNumber, status: nextStatus }
+              ),
+            ]);
+          }
         }
       }
     }

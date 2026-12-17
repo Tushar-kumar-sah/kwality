@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import {
   FlatList,
   Image,
+  Modal,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import type { BranchId } from "@kwality/shared";
+import type { BranchId, MenuItem } from "@kwality/shared";
 import { resolveMedia } from "../assets/mediaMap";
 import { OwnerHeader } from "../components/OwnerHeader";
 import { useOwnerApp } from "../context/OwnerAppContext";
@@ -27,6 +28,8 @@ export function MenuManageScreen() {
   const [availabilityMode, setAvailabilityMode] = useState<
     "ALL" | "PAUSED" | "LIVE"
   >("ALL");
+  const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
+  const [priceDraft, setPriceDraft] = useState("");
 
   const menuItems = db?.menuItems ?? [];
 
@@ -218,7 +221,24 @@ export function MenuManageScreen() {
                   <Text style={styles.dishCat} numberOfLines={1}>
                     {item.category}
                   </Text>
-                  <Text style={styles.dishPrice}>${item.price.toFixed(2)}</Text>
+                  <View style={styles.priceRow}>
+                    <Text style={styles.dishPrice}>${item.price.toFixed(2)}</Text>
+                    <TouchableOpacity
+                      disabled={mutating}
+                      onPress={() => {
+                        setEditingItem(item);
+                        setPriceDraft(item.price.toFixed(2));
+                      }}
+                      style={styles.editPriceChip}
+                    >
+                      <Ionicons
+                        name="create-outline"
+                        size={12}
+                        color={OWNER_COLORS.ink}
+                      />
+                      <Text style={styles.editPriceText}>Edit Price</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               </View>
 
@@ -287,6 +307,49 @@ export function MenuManageScreen() {
           );
         }}
       />
+
+      {/* Quick Dish Price Modal */}
+      <Modal
+        visible={Boolean(editingItem)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditingItem(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHead}>
+              <Text style={styles.modalTitle} numberOfLines={1}>
+                Update Price • {editingItem?.name}
+              </Text>
+              <TouchableOpacity onPress={() => setEditingItem(null)}>
+                <Ionicons name="close" size={20} color={OWNER_COLORS.ink} />
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              value={priceDraft}
+              onChangeText={setPriceDraft}
+              placeholder="0.00"
+              keyboardType="decimal-pad"
+              style={styles.modalInput}
+            />
+            <TouchableOpacity
+              disabled={mutating}
+              onPress={async () => {
+                if (!editingItem) return;
+                const ok = await mutate({
+                  action: "UPDATE_MENU_ITEM",
+                  itemId: editingItem.id,
+                  price: Number(priceDraft),
+                });
+                if (ok) setEditingItem(null);
+              }}
+              style={styles.modalSaveBtn}
+            >
+              <Text style={styles.modalSaveText}>Save Live Price</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -448,6 +511,78 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "800",
     color: OWNER_COLORS.red,
+  },
+  priceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 2,
+  },
+  editPriceChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: OWNER_COLORS.cream,
+    borderWidth: 1,
+    borderColor: OWNER_COLORS.border,
+  },
+  editPriceText: {
+    fontSize: 10.5,
+    fontWeight: "800",
+    color: OWNER_COLORS.ink,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(26, 6, 9, 0.55)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 420,
+    backgroundColor: OWNER_COLORS.ivory,
+    borderRadius: 20,
+    padding: 18,
+    gap: 12,
+  },
+  modalHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  modalTitle: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: "800",
+    color: OWNER_COLORS.ink,
+  },
+  modalInput: {
+    backgroundColor: OWNER_COLORS.white,
+    borderWidth: 1,
+    borderColor: OWNER_COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 44,
+    fontSize: 15,
+    fontWeight: "700",
+    color: OWNER_COLORS.ink,
+  },
+  modalSaveBtn: {
+    backgroundColor: OWNER_COLORS.red,
+    borderRadius: 12,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalSaveText: {
+    color: OWNER_COLORS.white,
+    fontSize: 14,
+    fontWeight: "800",
   },
   branchToggles: {
     flexDirection: "row",

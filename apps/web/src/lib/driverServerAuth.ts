@@ -342,6 +342,9 @@ export async function buildDriverScopedState(driverId: string) {
     customerPhone: o.customerPhone,
     orderType: o.orderType,
     deliveryAddress: o.deliveryAddress,
+    deliveryLat: o.deliveryLat ?? undefined,
+    deliveryLng: o.deliveryLng ?? undefined,
+    deliveryInstructions: o.deliveryInstructions ?? undefined,
     scheduledTime: o.scheduledTime,
     items: o.items.map((it) => ({
       menuItemId: it.menuItemId,
@@ -362,6 +365,8 @@ export async function buildDriverScopedState(driverId: string) {
     driverId: o.driverId ?? undefined,
     driverName: o.driverName ?? undefined,
     notes: o.notes ?? undefined,
+    pickedUpAt: o.pickedUpAt ? o.pickedUpAt.toISOString() : undefined,
+    deliveredAt: o.deliveredAt ? o.deliveredAt.toISOString() : undefined,
     createdAt: o.createdAt.toISOString(),
     updatedAt: o.updatedAt.toISOString(),
   });

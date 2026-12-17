@@ -30,6 +30,9 @@ export interface DriverScopedOrder {
   customerPhone: string;
   orderType: string;
   deliveryAddress?: string | null;
+  deliveryLat?: number;
+  deliveryLng?: number;
+  deliveryInstructions?: string;
   scheduledTime: string;
   items: OrderItem[];
   subtotal: number;
@@ -190,7 +193,11 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
   const [isDevPreview, setIsDevPreview] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [serverPreset, setServerPreset] = useState<ServerPreset>(
-    envDefault ? "custom" : "local"
+    envDefault
+      ? "custom"
+      : typeof __DEV__ !== "undefined" && __DEV__
+      ? "local"
+      : "production"
   );
   const [customUrl, setCustomUrl] = useState<string>(
     envDefault || PRODUCTION_API_URL
@@ -306,7 +313,12 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
       }
 
       const preset: ServerPreset =
-        saved.serverPreset || (envDefault ? "custom" : "local");
+        saved.serverPreset ||
+        (envDefault
+          ? "custom"
+          : typeof __DEV__ !== "undefined" && __DEV__
+          ? "local"
+          : "production");
       const savedCustom = saved.customUrl || envDefault || PRODUCTION_API_URL;
       const base =
         preset === "production"

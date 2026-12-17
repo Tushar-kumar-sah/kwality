@@ -1,5 +1,6 @@
 import { prisma } from "@kwality/shared/prisma";
 import type { ItemVariation, ItemAddon } from "@kwality/shared";
+import { notifyOwners } from "./pushNotifications";
 
 export interface CheckoutPayloadItem {
   menuItemId: string;
@@ -17,6 +18,9 @@ export interface CheckoutPayload {
   customerPhone?: string;
   customerEmail?: string;
   deliveryAddress?: string;
+  deliveryLat?: number;
+  deliveryLng?: number;
+  deliveryInstructions?: string;
   scheduledTime?: string;
   couponCode?: string | null;
   notes?: string;
@@ -61,6 +65,12 @@ export async function createValidatedOrder(
   for (const cartItem of body.items ?? []) {
     const menuItem = dbMenuItems.find((m) => m.id === cartItem.menuItemId);
     if (!menuItem) continue;
+    if (!menuItem.availableBranches.includes(branch.id)) {
+      return {
+        error: `${menuItem.name} is currently unavailable at ${branch.shortName}.`,
+        status: 409 as const,
+      };
+    }
 
     let unitPrice = menuItem.price;
     const variations = menuItem.variations as ItemVariation[] | null;
@@ -144,6 +154,18 @@ export async function createValidatedOrder(
       customerEmail: body.customerEmail || "guest@example.com",
       orderType: isDelivery ? "DELIVERY" : "PICKUP",
       deliveryAddress: isDelivery ? body.deliveryAddress : null,
+      deliveryLat:
+        isDelivery && typeof body.deliveryLat === "number" && Number.isFinite(body.deliveryLat)
+          ? body.deliveryLat
+          : null,
+      deliveryLng:
+        isDelivery && typeof body.deliveryLng === "number" && Number.isFinite(body.deliveryLng)
+          ? body.deliveryLng
+          : null,
+      deliveryInstructions:
+        isDelivery && typeof body.deliveryInstructions === "string"
+          ? body.deliveryInstructions.trim() || null
+          : null,
       scheduledTime: body.scheduledTime || "ASAP",
       subtotal: Number((subtotalCents / 100).toFixed(2)),
       tax: Number((taxCents / 100).toFixed(2)),
@@ -162,6 +184,14 @@ export async function createValidatedOrder(
     },
     include: { items: true },
   });
+
+  if (mode === "PAID") {
+    void notifyOwners(
+      `New Paid Order #${order.orderNumber}`,
+      `${order.orderType} at ${branch.shortName} • $${order.total.toFixed(2)}`,
+      { type: "ORDER_PAID", orderNumber: order.orderNumber }
+    );
+  }
 
   return {
     order,

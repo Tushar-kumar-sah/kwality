@@ -8,11 +8,14 @@ interface DbOrderWithItems {
   scheduledTime: string;
   status: string;
   paymentStatus: string;
+  driverName?: string | null;
   subtotal: number;
   tax: number;
   deliveryFee: number;
   discount: number;
   total: number;
+  pickedUpAt?: Date | string | null;
+  deliveredAt?: Date | string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
   items: Array<{
@@ -26,7 +29,27 @@ interface DbOrderWithItems {
   }>;
 }
 
-export function sanitizePublicOrder(order: DbOrderWithItems): Partial<Order> & {
+export interface PublicTrackingExtra {
+  driverFirstName?: string;
+  driverLocation?: {
+    lat: number;
+    lng: number;
+    lastLocationAt?: string;
+  };
+  pickupLocation?: {
+    name: string;
+    address: string;
+    cityStateZip: string;
+    lat: number;
+    lng: number;
+    phone: string;
+  };
+}
+
+export function sanitizePublicOrder(
+  order: DbOrderWithItems,
+  extra?: PublicTrackingExtra
+): Partial<Order> & {
   id: string;
   orderNumber: string;
   status: string;
@@ -39,7 +62,7 @@ export function sanitizePublicOrder(order: DbOrderWithItems): Partial<Order> & {
   deliveryFee: number;
   discount: number;
   total: number;
-} {
+} & PublicTrackingExtra {
   return {
     id: order.id,
     orderNumber: order.orderNumber,
@@ -53,6 +76,19 @@ export function sanitizePublicOrder(order: DbOrderWithItems): Partial<Order> & {
     deliveryFee: order.deliveryFee,
     discount: order.discount,
     total: order.total,
+    pickedUpAt: order.pickedUpAt
+      ? order.pickedUpAt instanceof Date
+        ? order.pickedUpAt.toISOString()
+        : order.pickedUpAt
+      : undefined,
+    deliveredAt: order.deliveredAt
+      ? order.deliveredAt instanceof Date
+        ? order.deliveredAt.toISOString()
+        : order.deliveredAt
+      : undefined,
+    ...(extra?.driverFirstName ? { driverFirstName: extra.driverFirstName } : {}),
+    ...(extra?.driverLocation ? { driverLocation: extra.driverLocation } : {}),
+    ...(extra?.pickupLocation ? { pickupLocation: extra.pickupLocation } : {}),
     createdAt:
       order.createdAt instanceof Date
         ? order.createdAt.toISOString()
