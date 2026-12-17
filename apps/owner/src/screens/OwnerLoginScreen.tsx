@@ -20,6 +20,7 @@ import {
   type ServerPreset,
   useOwnerApp,
 } from "../context/OwnerAppContext";
+import { useResponsive } from "../hooks/useResponsive";
 import { OWNER_COLORS } from "../theme/ownerTheme";
 
 export function OwnerLoginScreen() {
@@ -30,6 +31,8 @@ export function OwnerLoginScreen() {
     apiBaseUrl,
     setServerConfig,
   } = useOwnerApp();
+
+  const { horizontalPadding, isCompact } = useResponsive();
 
   const [adminId, setAdminId] = useState("");
   const [password, setPassword] = useState("");
@@ -61,228 +64,236 @@ export function OwnerLoginScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top", "bottom", "left", "right"]}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={{ flex: 1 }}
+        style={styles.flexOne}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingHorizontal: horizontalPadding },
+          ]}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          {/* Brand Crest */}
-          <View style={styles.crestSection}>
-            <Image
-              source={resolveMedia("/images/kwality-logo.png")}
-              style={styles.logo}
-              resizeMode="contain"
-            />
-            <View style={styles.shieldPill}>
-              <Ionicons
-                name="shield-checkmark"
-                size={13}
-                color={OWNER_COLORS.champagne}
+          <View style={styles.centerFrame}>
+            <View style={styles.crestSection}>
+              <Image
+                source={resolveMedia("/images/kwality-logo.png")}
+                style={[styles.logo, isCompact && { width: 132, height: 48 }]}
+                resizeMode="contain"
               />
-              <Text style={styles.shieldText}>PROTECTED OWNER PORTAL</Text>
-            </View>
-          </View>
-
-          {/* Card */}
-          <View style={styles.card}>
-            <Text style={styles.heading}>Owner Sign In</Text>
-            <Text style={styles.subheading}>
-              Manage live orders, dispatch, menu availability, and both
-              Bakersfield branches.
-            </Text>
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>ADMIN ID</Text>
-              <View style={styles.inputWrap}>
+              <View style={styles.shieldPill}>
                 <Ionicons
-                  name="person-outline"
-                  size={17}
-                  color={OWNER_COLORS.muted}
+                  name="shield-checkmark"
+                  size={13}
+                  color={OWNER_COLORS.champagne}
                 />
-                <TextInput
-                  value={adminId}
-                  onChangeText={setAdminId}
-                  placeholder="Enter Admin ID"
-                  placeholderTextColor="#9A8984"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  style={styles.input}
-                />
+                <Text style={styles.shieldText}>PROTECTED OWNER PORTAL</Text>
               </View>
             </View>
 
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>PASSWORD</Text>
-              <View style={styles.inputWrap}>
-                <Ionicons
-                  name="lock-closed-outline"
-                  size={17}
-                  color={OWNER_COLORS.muted}
-                />
-                <TextInput
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder="Enter Owner Password"
-                  placeholderTextColor="#9A8984"
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  onSubmitEditing={() => void handleLogin()}
-                  style={styles.input}
-                />
-                <TouchableOpacity
-                  onPress={() => setShowPassword((prev) => !prev)}
-                  hitSlop={10}
-                >
+            <View style={[styles.card, isCompact && { padding: 18 }]}>
+              <Text style={[styles.heading, isCompact && { fontSize: 22 }]}>
+                Owner Sign In
+              </Text>
+              <Text style={styles.subheading}>
+                Manage live orders, dispatch, menu availability, and both
+                Bakersfield branches.
+              </Text>
+
+              <View style={styles.fieldGroup}>
+                <Text style={styles.label}>ADMIN ID</Text>
+                <View style={styles.inputWrap}>
                   <Ionicons
-                    name={showPassword ? "eye-off-outline" : "eye-outline"}
-                    size={18}
+                    name="person-outline"
+                    size={17}
                     color={OWNER_COLORS.muted}
                   />
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {errorMsg ? (
-              <View style={styles.errorBox}>
-                <Ionicons
-                  name="alert-circle"
-                  size={16}
-                  color={OWNER_COLORS.danger}
-                />
-                <Text style={styles.errorText}>{errorMsg}</Text>
-              </View>
-            ) : null}
-
-            <TouchableOpacity
-              onPress={() => void handleLogin()}
-              disabled={submitting}
-              activeOpacity={0.85}
-              style={[styles.signInBtn, submitting && { opacity: 0.7 }]}
-            >
-              {submitting ? (
-                <ActivityIndicator color={OWNER_COLORS.white} />
-              ) : (
-                <>
-                  <Ionicons
-                    name="key-outline"
-                    size={17}
-                    color={OWNER_COLORS.white}
+                  <TextInput
+                    value={adminId}
+                    onChangeText={setAdminId}
+                    placeholder="Enter Admin ID"
+                    placeholderTextColor="#9A8984"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    style={styles.input}
                   />
-                  <Text style={styles.signInBtnText}>Unlock Owner App</Text>
-                </>
-              )}
-            </TouchableOpacity>
+                </View>
+              </View>
 
-            {/* Discreet Server Selector */}
-            <TouchableOpacity
-              onPress={() => setShowServerPanel((p) => !p)}
-              style={styles.serverToggle}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name="server-outline"
-                size={13}
-                color={OWNER_COLORS.muted}
-              />
-              <Text style={styles.serverToggleText} numberOfLines={1}>
-                Server: {apiBaseUrl.replace(/^https?:\/\//, "")}
-              </Text>
-              <Ionicons
-                name={showServerPanel ? "chevron-up" : "chevron-down"}
-                size={13}
-                color={OWNER_COLORS.muted}
-              />
-            </TouchableOpacity>
-
-            {showServerPanel ? (
-              <View style={styles.serverPanel}>
-                <View style={styles.presetRow}>
+              <View style={styles.fieldGroup}>
+                <Text style={styles.label}>PASSWORD</Text>
+                <View style={styles.inputWrap}>
+                  <Ionicons
+                    name="lock-closed-outline"
+                    size={17}
+                    color={OWNER_COLORS.muted}
+                  />
+                  <TextInput
+                    value={password}
+                    onChangeText={setPassword}
+                    placeholder="Enter Owner Password"
+                    placeholderTextColor="#9A8984"
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    onSubmitEditing={() => void handleLogin()}
+                    style={styles.input}
+                  />
                   <TouchableOpacity
-                    onPress={() => selectPreset("production")}
-                    style={[
-                      styles.presetBtn,
-                      serverPreset === "production" && styles.presetBtnActive,
-                    ]}
+                    onPress={() => setShowPassword((prev) => !prev)}
+                    hitSlop={10}
                   >
-                    <Text
-                      style={[
-                        styles.presetText,
-                        serverPreset === "production" && styles.presetTextActive,
-                      ]}
-                    >
-                      Live Site
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => selectPreset("local")}
-                    style={[
-                      styles.presetBtn,
-                      serverPreset === "local" && styles.presetBtnActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.presetText,
-                        serverPreset === "local" && styles.presetTextActive,
-                      ]}
-                    >
-                      Local Dev
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => selectPreset("custom")}
-                    style={[
-                      styles.presetBtn,
-                      serverPreset === "custom" && styles.presetBtnActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.presetText,
-                        serverPreset === "custom" && styles.presetTextActive,
-                      ]}
-                    >
-                      Custom URL
-                    </Text>
+                    <Ionicons
+                      name={showPassword ? "eye-off-outline" : "eye-outline"}
+                      size={18}
+                      color={OWNER_COLORS.muted}
+                    />
                   </TouchableOpacity>
                 </View>
+              </View>
 
-                {serverPreset === "custom" ? (
-                  <View style={styles.customRow}>
-                    <TextInput
-                      value={customDraft}
-                      onChangeText={setCustomDraft}
-                      placeholder={PRODUCTION_API_URL}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      style={styles.customInput}
+              {errorMsg ? (
+                <View style={styles.errorBox}>
+                  <Ionicons
+                    name="alert-circle"
+                    size={16}
+                    color={OWNER_COLORS.danger}
+                  />
+                  <Text style={styles.errorText}>{errorMsg}</Text>
+                </View>
+              ) : null}
+
+              <TouchableOpacity
+                onPress={() => void handleLogin()}
+                disabled={submitting}
+                activeOpacity={0.85}
+                style={[styles.signInBtn, submitting && { opacity: 0.7 }]}
+              >
+                {submitting ? (
+                  <ActivityIndicator color={OWNER_COLORS.white} />
+                ) : (
+                  <>
+                    <Ionicons
+                      name="key-outline"
+                      size={17}
+                      color={OWNER_COLORS.white}
                     />
+                    <Text style={styles.signInBtnText}>Unlock Owner App</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setShowServerPanel((p) => !p)}
+                style={styles.serverToggle}
+                activeOpacity={0.8}
+              >
+                <Ionicons
+                  name="server-outline"
+                  size={13}
+                  color={OWNER_COLORS.muted}
+                />
+                <Text style={styles.serverToggleText} numberOfLines={1}>
+                  Server: {apiBaseUrl.replace(/^https?:\/\//, "")}
+                </Text>
+                <Ionicons
+                  name={showServerPanel ? "chevron-up" : "chevron-down"}
+                  size={13}
+                  color={OWNER_COLORS.muted}
+                />
+              </TouchableOpacity>
+
+              {showServerPanel ? (
+                <View style={styles.serverPanel}>
+                  <View style={styles.presetRow}>
                     <TouchableOpacity
-                      onPress={() => void setServerConfig("custom", customDraft)}
-                      style={styles.saveUrlBtn}
+                      onPress={() => selectPreset("production")}
+                      style={[
+                        styles.presetBtn,
+                        serverPreset === "production" && styles.presetBtnActive,
+                      ]}
                     >
-                      <Text style={styles.saveUrlText}>Use</Text>
+                      <Text
+                        style={[
+                          styles.presetText,
+                          serverPreset === "production" && styles.presetTextActive,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        Live Site
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => selectPreset("local")}
+                      style={[
+                        styles.presetBtn,
+                        serverPreset === "local" && styles.presetBtnActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.presetText,
+                          serverPreset === "local" && styles.presetTextActive,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        Local Dev
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => selectPreset("custom")}
+                      style={[
+                        styles.presetBtn,
+                        serverPreset === "custom" && styles.presetBtnActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.presetText,
+                          serverPreset === "custom" && styles.presetTextActive,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        Custom
+                      </Text>
                     </TouchableOpacity>
                   </View>
-                ) : (
-                  <Text style={styles.helperUrl}>
-                    {serverPreset === "production"
-                      ? PRODUCTION_API_URL
-                      : detectLocalApiUrl()}
-                  </Text>
-                )}
-              </View>
-            ) : null}
-          </View>
 
-          <Text style={styles.footerText}>
-            Kwality Indian Cuisine & Ice Cream • Bakersfield, CA
-          </Text>
+                  {serverPreset === "custom" ? (
+                    <View style={styles.customRow}>
+                      <TextInput
+                        value={customDraft}
+                        onChangeText={setCustomDraft}
+                        placeholder={PRODUCTION_API_URL}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        style={styles.customInput}
+                      />
+                      <TouchableOpacity
+                        onPress={() => void setServerConfig("custom", customDraft)}
+                        style={styles.saveUrlBtn}
+                      >
+                        <Text style={styles.saveUrlText}>Use</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <Text style={styles.helperUrl} numberOfLines={1}>
+                      {serverPreset === "production"
+                        ? PRODUCTION_API_URL
+                        : detectLocalApiUrl()}
+                    </Text>
+                  )}
+                </View>
+              ) : null}
+            </View>
+
+            <Text style={styles.footerText}>
+              Kwality Indian Cuisine & Ice Cream • Bakersfield, CA
+            </Text>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -294,12 +305,19 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: OWNER_COLORS.burgundyDark,
   },
+  flexOne: {
+    flex: 1,
+  },
   scrollContent: {
     flexGrow: 1,
     justifyContent: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 28,
-    gap: 20,
+    paddingVertical: 24,
+  },
+  centerFrame: {
+    width: "100%",
+    maxWidth: 440,
+    alignSelf: "center",
+    gap: 18,
   },
   crestSection: {
     alignItems: "center",
@@ -369,8 +387,11 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     fontSize: 14,
     color: OWNER_COLORS.ink,
+    paddingVertical: 0,
+    textAlignVertical: "center",
   },
   errorBox: {
     flexDirection: "row",
@@ -412,7 +433,7 @@ const styles = StyleSheet.create({
   serverToggleText: {
     fontSize: 11,
     color: OWNER_COLORS.muted,
-    maxWidth: 230,
+    flexShrink: 1,
   },
   serverPanel: {
     backgroundColor: OWNER_COLORS.cream,
@@ -428,12 +449,14 @@ const styles = StyleSheet.create({
   },
   presetBtn: {
     flex: 1,
-    paddingVertical: 7,
+    minHeight: 36,
+    paddingHorizontal: 6,
     borderRadius: 10,
     backgroundColor: OWNER_COLORS.white,
     borderWidth: 1,
     borderColor: OWNER_COLORS.border,
     alignItems: "center",
+    justifyContent: "center",
   },
   presetBtnActive: {
     backgroundColor: OWNER_COLORS.burgundyDark,
@@ -453,20 +476,24 @@ const styles = StyleSheet.create({
   },
   customInput: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: OWNER_COLORS.white,
     borderWidth: 1,
     borderColor: OWNER_COLORS.border,
     borderRadius: 10,
     paddingHorizontal: 10,
-    height: 36,
+    height: 38,
     fontSize: 12,
     color: OWNER_COLORS.ink,
+    paddingVertical: 0,
   },
   saveUrlBtn: {
     backgroundColor: OWNER_COLORS.red,
     borderRadius: 10,
     paddingHorizontal: 14,
+    height: 38,
     justifyContent: "center",
+    alignItems: "center",
   },
   saveUrlText: {
     color: OWNER_COLORS.white,

@@ -15,10 +15,12 @@ import type { BranchId } from "@kwality/shared";
 import { resolveMedia } from "../assets/mediaMap";
 import { OwnerHeader } from "../components/OwnerHeader";
 import { useOwnerApp } from "../context/OwnerAppContext";
+import { useResponsive } from "../hooks/useResponsive";
 import { OWNER_COLORS } from "../theme/ownerTheme";
 
 export function MenuManageScreen() {
   const { db, syncing, mutating, refreshState, mutate } = useOwnerApp();
+  const { horizontalPadding, maxContainerWidth, isTablet } = useResponsive();
 
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
@@ -69,80 +71,101 @@ export function MenuManageScreen() {
     <View style={styles.root}>
       <OwnerHeader title="Menu Control" />
 
-      <View style={styles.controlsWrap}>
-        <View style={styles.searchBar}>
-          <Ionicons name="search" size={16} color={OWNER_COLORS.muted} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder={`Search ${menuItems.length} dishes...`}
-            placeholderTextColor="#9A8984"
-            style={styles.searchInput}
-          />
-          {query ? (
-            <TouchableOpacity onPress={() => setQuery("")}>
-              <Ionicons
-                name="close-circle"
-                size={16}
-                color={OWNER_COLORS.muted}
-              />
-            </TouchableOpacity>
-          ) : null}
-        </View>
-
-        <View style={styles.availRow}>
-          {(
-            [
-              ["ALL", `All (${menuItems.length})`],
-              ["PAUSED", "86'd Anywhere"],
-              ["LIVE", "Live Both Stores"],
-            ] as const
-          ).map(([id, label]) => {
-            const active = availabilityMode === id;
-            return (
-              <TouchableOpacity
-                key={id}
-                onPress={() => setAvailabilityMode(id)}
-                style={[styles.availBtn, active && styles.availBtnActive]}
-              >
-                <Text
-                  style={[styles.availText, active && styles.availTextActive]}
-                >
-                  {label}
-                </Text>
+      <View
+        style={[
+          styles.controlsOuter,
+          { paddingHorizontal: horizontalPadding },
+        ]}
+      >
+        <View style={[styles.controlsInner, { maxWidth: maxContainerWidth }]}>
+          <View style={styles.searchBar}>
+            <Ionicons name="search" size={16} color={OWNER_COLORS.muted} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder={`Search ${menuItems.length} dishes...`}
+              placeholderTextColor="#9A8984"
+              style={styles.searchInput}
+            />
+            {query ? (
+              <TouchableOpacity onPress={() => setQuery("")} hitSlop={8}>
+                <Ionicons
+                  name="close-circle"
+                  size={16}
+                  color={OWNER_COLORS.muted}
+                />
               </TouchableOpacity>
-            );
-          })}
-        </View>
+            ) : null}
+          </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.catRow}
-        >
-          {categories.map((cat) => {
-            const active = selectedCategory === cat;
-            return (
-              <TouchableOpacity
-                key={cat}
-                onPress={() => setSelectedCategory(cat)}
-                style={[styles.catChip, active && styles.catChipActive]}
-              >
-                <Text
-                  style={[styles.catText, active && styles.catTextActive]}
+          <View style={styles.availRow}>
+            {(
+              [
+                ["ALL", `All (${menuItems.length})`],
+                ["PAUSED", "Paused Items"],
+                ["LIVE", "Both Live"],
+              ] as const
+            ).map(([id, label]) => {
+              const active = availabilityMode === id;
+              return (
+                <TouchableOpacity
+                  key={id}
+                  onPress={() => setAvailabilityMode(id)}
+                  style={[styles.availBtn, active && styles.availBtnActive]}
                 >
-                  {cat === "ALL" ? "All Categories" : cat}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+                  <Text
+                    style={[styles.availText, active && styles.availTextActive]}
+                    numberOfLines={1}
+                  >
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.catScroll}
+            contentContainerStyle={styles.catRow}
+          >
+            {categories.map((cat) => {
+              const active = selectedCategory === cat;
+              return (
+                <TouchableOpacity
+                  key={cat}
+                  onPress={() => setSelectedCategory(cat)}
+                  style={[styles.catChip, active && styles.catChipActive]}
+                >
+                  <Text
+                    style={[styles.catText, active && styles.catTextActive]}
+                    numberOfLines={1}
+                  >
+                    {cat === "ALL" ? "All Categories" : cat}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
       </View>
 
       <FlatList
+        key={isTablet ? "menu-cols-2" : "menu-cols-1"}
+        numColumns={isTablet ? 2 : 1}
         data={filteredItems}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        columnWrapperStyle={isTablet ? styles.tabletColumns : undefined}
+        contentContainerStyle={[
+          styles.listContent,
+          {
+            paddingHorizontal: horizontalPadding,
+            maxWidth: maxContainerWidth + horizontalPadding * 2,
+            width: "100%",
+            alignSelf: "center",
+          },
+        ]}
         initialNumToRender={12}
         refreshControl={
           <RefreshControl
@@ -159,7 +182,7 @@ export function MenuManageScreen() {
           const panEnabled = item.availableBranches.includes("panama-ln");
 
           return (
-            <View style={styles.dishCard}>
+            <View style={[styles.dishCard, isTablet && { flex: 1 }]}>
               <View style={styles.dishTop}>
                 <Image
                   source={resolveMedia(item.image)}
@@ -192,7 +215,9 @@ export function MenuManageScreen() {
                       {item.name}
                     </Text>
                   </View>
-                  <Text style={styles.dishCat}>{item.category}</Text>
+                  <Text style={styles.dishCat} numberOfLines={1}>
+                    {item.category}
+                  </Text>
                   <Text style={styles.dishPrice}>${item.price.toFixed(2)}</Text>
                 </View>
               </View>
@@ -222,8 +247,9 @@ export function MenuManageScreen() {
                           : OWNER_COLORS.danger,
                       },
                     ]}
+                    numberOfLines={1}
                   >
-                    Cal Ave: {calEnabled ? "In Stock" : "Paused"}
+                    Cal Ave: {calEnabled ? "Live" : "Paused"}
                   </Text>
                 </TouchableOpacity>
 
@@ -251,8 +277,9 @@ export function MenuManageScreen() {
                           : OWNER_COLORS.danger,
                       },
                     ]}
+                    numberOfLines={1}
                   >
-                    Panama Ln: {panEnabled ? "In Stock" : "Paused"}
+                    Panama: {panEnabled ? "Live" : "Paused"}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -269,10 +296,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: OWNER_COLORS.ivory,
   },
-  controlsWrap: {
-    paddingHorizontal: 16,
+  controlsOuter: {
     paddingTop: 12,
     paddingBottom: 6,
+  },
+  controlsInner: {
+    width: "100%",
+    alignSelf: "center",
     gap: 9,
   },
   searchBar: {
@@ -288,8 +318,11 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
+    minWidth: 0,
     fontSize: 13,
     color: OWNER_COLORS.ink,
+    paddingVertical: 0,
+    textAlignVertical: "center",
   },
   availRow: {
     flexDirection: "row",
@@ -297,10 +330,12 @@ const styles = StyleSheet.create({
   },
   availBtn: {
     flex: 1,
-    paddingVertical: 7,
+    minHeight: 36,
+    paddingHorizontal: 6,
     borderRadius: 10,
     backgroundColor: OWNER_COLORS.cream,
     alignItems: "center",
+    justifyContent: "center",
   },
   availBtnActive: {
     backgroundColor: OWNER_COLORS.red,
@@ -313,12 +348,17 @@ const styles = StyleSheet.create({
   availTextActive: {
     color: OWNER_COLORS.white,
   },
+  catScroll: {
+    flexGrow: 0,
+  },
   catRow: {
+    alignItems: "center",
     gap: 7,
   },
   catChip: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    minHeight: 32,
+    justifyContent: "center",
     borderRadius: 999,
     backgroundColor: OWNER_COLORS.white,
     borderWidth: 1,
@@ -337,8 +377,11 @@ const styles = StyleSheet.create({
     color: OWNER_COLORS.champagne,
   },
   listContent: {
-    padding: 16,
+    paddingTop: 10,
     paddingBottom: 28,
+    gap: 10,
+  },
+  tabletColumns: {
     gap: 10,
   },
   emptyText: {
@@ -364,9 +407,11 @@ const styles = StyleSheet.create({
     height: 58,
     borderRadius: 12,
     backgroundColor: OWNER_COLORS.cream,
+    flexShrink: 0,
   },
   dishMeta: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   dishNameRow: {
@@ -381,6 +426,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.4,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
   dietDotInner: {
     width: 6,
@@ -389,6 +435,7 @@ const styles = StyleSheet.create({
   },
   dishName: {
     flex: 1,
+    minWidth: 0,
     fontSize: 14,
     fontWeight: "800",
     color: OWNER_COLORS.ink,
@@ -413,7 +460,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 5,
     borderRadius: 10,
-    paddingVertical: 8,
+    minHeight: 38,
+    paddingHorizontal: 8,
     borderWidth: 1,
   },
   branchBtnOn: {
@@ -425,7 +473,7 @@ const styles = StyleSheet.create({
     borderColor: "#FECACA",
   },
   branchBtnText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: "800",
   },
 });

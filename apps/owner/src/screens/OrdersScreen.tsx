@@ -15,6 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import type { Order, OrderStatus } from "@kwality/shared";
 import { OwnerHeader } from "../components/OwnerHeader";
 import { useOwnerApp } from "../context/OwnerAppContext";
+import { useResponsive } from "../hooks/useResponsive";
 import { getStatusMeta, OWNER_COLORS } from "../theme/ownerTheme";
 
 const ORDER_STATUSES: OrderStatus[] = [
@@ -35,6 +36,7 @@ type StageFilter = "ACTIVE" | "ALL" | "PAID" | "PREPARING" | "READY" | "COMPLETE
 export function OrdersScreen() {
   const { db, filteredOrders, syncing, mutating, refreshState, mutate } =
     useOwnerApp();
+  const { horizontalPadding, maxContainerWidth, insets } = useResponsive();
 
   const [query, setQuery] = useState("");
   const [stage, setStage] = useState<StageFilter>("ACTIVE");
@@ -74,7 +76,7 @@ export function OrdersScreen() {
   const updateStatus = (order: Order, nextStatus: OrderStatus) => {
     if (nextStatus === "CANCELLED" || nextStatus === "REFUNDED") {
       Alert.alert(
-        `${nextStatus === "REFUNDED" ? "Issue Refund" : "Cancel Order"}`,
+        nextStatus === "REFUNDED" ? "Issue Refund" : "Cancel Order",
         `Are you sure you want to mark #${order.orderNumber} as ${nextStatus}?`,
         [
           { text: "Keep Order", style: "cancel" },
@@ -106,85 +108,99 @@ export function OrdersScreen() {
     <View style={styles.root}>
       <OwnerHeader title="Orders" />
 
-      {/* Search & Filters */}
-      <View style={styles.controlsWrap}>
-        <View style={styles.searchBar}>
-          <Ionicons name="search" size={16} color={OWNER_COLORS.muted} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search order #, customer, phone..."
-            placeholderTextColor="#9A8984"
-            style={styles.searchInput}
-          />
-          {query ? (
-            <TouchableOpacity onPress={() => setQuery("")}>
-              <Ionicons
-                name="close-circle"
-                size={16}
-                color={OWNER_COLORS.muted}
-              />
-            </TouchableOpacity>
-          ) : null}
-        </View>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipRow}
-        >
-          {(
-            [
-              ["ACTIVE", "Active Queue"],
-              ["ALL", `All (${filteredOrders.length})`],
-              ["PAID", "New Paid"],
-              ["PREPARING", "Preparing"],
-              ["READY", "Ready"],
-              ["COMPLETED", "Past / Closed"],
-            ] as Array<[StageFilter, string]>
-          ).map(([id, label]) => {
-            const active = stage === id;
-            return (
-              <TouchableOpacity
-                key={id}
-                onPress={() => setStage(id)}
-                style={[styles.chip, active && styles.chipActive]}
-              >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                  {label}
-                </Text>
+      <View
+        style={[
+          styles.controlsOuter,
+          { paddingHorizontal: horizontalPadding },
+        ]}
+      >
+        <View style={[styles.controlsInner, { maxWidth: maxContainerWidth }]}>
+          <View style={styles.searchBar}>
+            <Ionicons name="search" size={16} color={OWNER_COLORS.muted} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search order #, customer, phone..."
+              placeholderTextColor="#9A8984"
+              style={styles.searchInput}
+            />
+            {query ? (
+              <TouchableOpacity onPress={() => setQuery("")} hitSlop={8}>
+                <Ionicons
+                  name="close-circle"
+                  size={16}
+                  color={OWNER_COLORS.muted}
+                />
               </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+            ) : null}
+          </View>
 
-        <View style={styles.typeRow}>
-          {(["ALL", "DELIVERY", "PICKUP"] as const).map((t) => {
-            const active = typeFilter === t;
-            return (
-              <TouchableOpacity
-                key={t}
-                onPress={() => setTypeFilter(t)}
-                style={[styles.typeBtn, active && styles.typeBtnActive]}
-              >
-                <Text
-                  style={[
-                    styles.typeBtnText,
-                    active && styles.typeBtnTextActive,
-                  ]}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.chipScroll}
+            contentContainerStyle={styles.chipRow}
+          >
+            {(
+              [
+                ["ACTIVE", "Active Queue"],
+                ["ALL", `All (${filteredOrders.length})`],
+                ["PAID", "New Paid"],
+                ["PREPARING", "Preparing"],
+                ["READY", "Ready"],
+                ["COMPLETED", "Past / Closed"],
+              ] as Array<[StageFilter, string]>
+            ).map(([id, label]) => {
+              const active = stage === id;
+              return (
+                <TouchableOpacity
+                  key={id}
+                  onPress={() => setStage(id)}
+                  style={[styles.chip, active && styles.chipActive]}
                 >
-                  {t === "ALL" ? "All Types" : t}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+                  <Text
+                    style={[styles.chipText, active && styles.chipTextActive]}
+                    numberOfLines={1}
+                  >
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          <View style={styles.typeRow}>
+            {(["ALL", "DELIVERY", "PICKUP"] as const).map((t) => {
+              const active = typeFilter === t;
+              return (
+                <TouchableOpacity
+                  key={t}
+                  onPress={() => setTypeFilter(t)}
+                  style={[styles.typeBtn, active && styles.typeBtnActive]}
+                >
+                  <Text
+                    style={[
+                      styles.typeBtnText,
+                      active && styles.typeBtnTextActive,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {t === "ALL" ? "All Types" : t}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
       </View>
 
       <FlatList
         data={visibleOrders}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingHorizontal: horizontalPadding },
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={syncing}
@@ -193,7 +209,7 @@ export function OrdersScreen() {
           />
         }
         ListEmptyComponent={
-          <View style={styles.emptyBox}>
+          <View style={[styles.emptyBox, { maxWidth: maxContainerWidth }]}>
             <Ionicons
               name="receipt-outline"
               size={34}
@@ -211,14 +227,14 @@ export function OrdersScreen() {
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={() => setSelectedOrderId(item.id)}
-              style={styles.card}
+              style={[styles.card, { maxWidth: maxContainerWidth }]}
             >
               <View style={styles.cardHeader}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.orderTitle}>
+                <View style={styles.cardHeaderLeft}>
+                  <Text style={styles.orderTitle} numberOfLines={1}>
                     #{item.orderNumber} — {item.customerName}
                   </Text>
-                  <Text style={styles.orderSub}>
+                  <Text style={styles.orderSub} numberOfLines={1}>
                     {item.orderType} •{" "}
                     {item.branchId === "california-ave"
                       ? "Cal Ave"
@@ -227,7 +243,10 @@ export function OrdersScreen() {
                   </Text>
                 </View>
                 <View style={[styles.badge, { backgroundColor: meta.bg }]}>
-                  <Text style={[styles.badgeText, { color: meta.text }]}>
+                  <Text
+                    style={[styles.badgeText, { color: meta.text }]}
+                    numberOfLines={1}
+                  >
                     {meta.label}
                   </Text>
                 </View>
@@ -240,7 +259,7 @@ export function OrdersScreen() {
               <View style={styles.cardFooter}>
                 <Text style={styles.totalText}>${item.total.toFixed(2)}</Text>
                 <View style={styles.manageHint}>
-                  <Text style={styles.manageHintText}>
+                  <Text style={styles.manageHintText} numberOfLines={1}>
                     {item.driverName
                       ? `Driver: ${item.driverName}`
                       : "Tap to manage"}
@@ -267,13 +286,18 @@ export function OrdersScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
             {selectedOrder ? (
-              <ScrollView contentContainerStyle={styles.modalScroll}>
+              <ScrollView
+                contentContainerStyle={[
+                  styles.modalScroll,
+                  { paddingBottom: Math.max(insets.bottom, 18) + 14 },
+                ]}
+              >
                 <View style={styles.modalTop}>
-                  <View>
-                    <Text style={styles.modalTitle}>
+                  <View style={styles.modalTitleCol}>
+                    <Text style={styles.modalTitle} numberOfLines={1}>
                       Order #{selectedOrder.orderNumber}
                     </Text>
-                    <Text style={styles.modalSub}>
+                    <Text style={styles.modalSub} numberOfLines={1}>
                       {selectedOrder.customerName} • {selectedOrder.customerPhone}
                     </Text>
                   </View>
@@ -319,7 +343,7 @@ export function OrdersScreen() {
                 <View style={styles.itemsBox}>
                   {selectedOrder.items.map((it, idx) => (
                     <View key={`${it.menuItemId}-${idx}`} style={styles.itemLine}>
-                      <View style={{ flex: 1 }}>
+                      <View style={styles.itemLeftCol}>
                         <Text style={styles.itemName}>
                           {it.quantity}x {it.name}
                         </Text>
@@ -396,9 +420,11 @@ export function OrdersScreen() {
                               assigned && styles.driverPickActive,
                             ]}
                           >
-                            <View>
-                              <Text style={styles.driverName}>{drv.name}</Text>
-                              <Text style={styles.driverMeta}>
+                            <View style={styles.driverPickInfo}>
+                              <Text style={styles.driverName} numberOfLines={1}>
+                                {drv.name}
+                              </Text>
+                              <Text style={styles.driverMeta} numberOfLines={1}>
                                 {drv.status} • {drv.vehicle} • ⭐ {drv.rating}
                               </Text>
                             </View>
@@ -430,10 +456,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: OWNER_COLORS.ivory,
   },
-  controlsWrap: {
-    paddingHorizontal: 16,
+  controlsOuter: {
     paddingTop: 12,
     paddingBottom: 6,
+  },
+  controlsInner: {
+    width: "100%",
+    alignSelf: "center",
     gap: 10,
   },
   searchBar: {
@@ -449,15 +478,23 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
+    minWidth: 0,
     fontSize: 13,
     color: OWNER_COLORS.ink,
+    paddingVertical: 0,
+    textAlignVertical: "center",
+  },
+  chipScroll: {
+    flexGrow: 0,
   },
   chipRow: {
+    alignItems: "center",
     gap: 8,
   },
   chip: {
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    minHeight: 34,
+    justifyContent: "center",
     borderRadius: 999,
     backgroundColor: OWNER_COLORS.white,
     borderWidth: 1,
@@ -481,10 +518,11 @@ const styles = StyleSheet.create({
   },
   typeBtn: {
     flex: 1,
-    paddingVertical: 7,
+    minHeight: 36,
     borderRadius: 10,
     backgroundColor: OWNER_COLORS.cream,
     alignItems: "center",
+    justifyContent: "center",
   },
   typeBtnActive: {
     backgroundColor: OWNER_COLORS.red,
@@ -498,11 +536,13 @@ const styles = StyleSheet.create({
     color: OWNER_COLORS.white,
   },
   listContent: {
-    padding: 16,
+    paddingTop: 10,
     paddingBottom: 28,
     gap: 10,
   },
   emptyBox: {
+    width: "100%",
+    alignSelf: "center",
     alignItems: "center",
     paddingVertical: 48,
     gap: 6,
@@ -515,8 +555,11 @@ const styles = StyleSheet.create({
   emptySub: {
     fontSize: 12,
     color: OWNER_COLORS.muted,
+    textAlign: "center",
   },
   card: {
+    width: "100%",
+    alignSelf: "center",
     backgroundColor: OWNER_COLORS.white,
     borderRadius: 18,
     padding: 14,
@@ -529,6 +572,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "flex-start",
     gap: 10,
+  },
+  cardHeaderLeft: {
+    flex: 1,
+    minWidth: 0,
   },
   orderTitle: {
     fontSize: 15,
@@ -544,6 +591,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 9,
     paddingVertical: 4,
+    flexShrink: 0,
   },
   badgeText: {
     fontSize: 10,
@@ -552,6 +600,7 @@ const styles = StyleSheet.create({
   itemsText: {
     fontSize: 12,
     color: OWNER_COLORS.ink,
+    lineHeight: 17,
   },
   cardFooter: {
     flexDirection: "row",
@@ -560,42 +609,55 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: OWNER_COLORS.cream,
     paddingTop: 8,
+    gap: 8,
   },
   totalText: {
     fontSize: 15,
     fontWeight: "800",
     color: OWNER_COLORS.red,
+    flexShrink: 0,
   },
   manageHint: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "flex-end",
     gap: 3,
+    minWidth: 0,
   },
   manageHintText: {
     fontSize: 11,
     fontWeight: "700",
     color: OWNER_COLORS.red,
+    flexShrink: 1,
   },
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(26, 6, 9, 0.55)",
     justifyContent: "flex-end",
+    alignItems: "center",
   },
   modalSheet: {
     backgroundColor: OWNER_COLORS.ivory,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: "88%",
+    width: "100%",
+    maxWidth: 580,
   },
   modalScroll: {
     padding: 18,
-    paddingBottom: 34,
     gap: 12,
   },
   modalTop: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 10,
+  },
+  modalTitleCol: {
+    flex: 1,
+    minWidth: 0,
   },
   modalTitle: {
     fontSize: 20,
@@ -605,6 +667,7 @@ const styles = StyleSheet.create({
   modalSub: {
     fontSize: 12,
     color: OWNER_COLORS.muted,
+    marginTop: 1,
   },
   closeBtn: {
     width: 34,
@@ -615,6 +678,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
     borderColor: OWNER_COLORS.border,
+    flexShrink: 0,
   },
   detailBox: {
     backgroundColor: OWNER_COLORS.white,
@@ -650,7 +714,12 @@ const styles = StyleSheet.create({
   itemLine: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "flex-start",
     gap: 8,
+  },
+  itemLeftCol: {
+    flex: 1,
+    minWidth: 0,
   },
   itemName: {
     fontSize: 13,
@@ -665,6 +734,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "800",
     color: OWNER_COLORS.red,
+    flexShrink: 0,
   },
   statusGrid: {
     flexDirection: "row",
@@ -672,8 +742,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   statusOptionBtn: {
-    paddingHorizontal: 11,
-    paddingVertical: 8,
+    paddingHorizontal: 12,
+    minHeight: 36,
+    justifyContent: "center",
     borderRadius: 10,
     backgroundColor: OWNER_COLORS.white,
     borderWidth: 1,
@@ -702,6 +773,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 10,
     backgroundColor: OWNER_COLORS.white,
     borderRadius: 12,
     padding: 12,
@@ -711,6 +783,10 @@ const styles = StyleSheet.create({
   driverPickActive: {
     borderColor: OWNER_COLORS.emerald,
     backgroundColor: "#F0FDF4",
+  },
+  driverPickInfo: {
+    flex: 1,
+    minWidth: 0,
   },
   driverName: {
     fontSize: 13,
@@ -725,5 +801,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
     color: OWNER_COLORS.red,
+    flexShrink: 0,
   },
 });

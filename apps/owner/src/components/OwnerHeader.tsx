@@ -14,6 +14,7 @@ import { Ionicons } from "@expo/vector-icons";
 import type { BranchId } from "@kwality/shared";
 import { resolveMedia } from "../assets/mediaMap";
 import { useOwnerApp } from "../context/OwnerAppContext";
+import { useResponsive } from "../hooks/useResponsive";
 import { OWNER_COLORS } from "../theme/ownerTheme";
 
 const BRANCH_OPTIONS: Array<{ id: BranchId | "ALL"; label: string }> = [
@@ -36,6 +37,8 @@ export function OwnerHeader({ title }: { title: string }) {
     adminSub,
   } = useOwnerApp();
 
+  const { horizontalPadding, maxContainerWidth, isCompact } = useResponsive();
+
   const confirmSignOut = () => {
     Alert.alert("Sign Out", `Sign out from ${adminSub || "Owner Portal"}?`, [
       { text: "Cancel", style: "cancel" },
@@ -44,24 +47,39 @@ export function OwnerHeader({ title }: { title: string }) {
   };
 
   return (
-    <SafeAreaView edges={["top"]} style={styles.safeTop}>
-      <View style={styles.headerContainer}>
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.safeTop}>
+      <View
+        style={[
+          styles.headerContainer,
+          {
+            paddingHorizontal: horizontalPadding,
+            maxWidth: maxContainerWidth,
+            width: "100%",
+            alignSelf: "center",
+          },
+        ]}
+      >
         <View style={styles.topRow}>
           <View style={styles.brandGroup}>
             <Image
               source={resolveMedia("/images/kwality-logo.png")}
-              style={styles.logo}
+              style={[styles.logo, isCompact && { width: 38, height: 25 }]}
               resizeMode="contain"
             />
-            <View>
+            <View style={styles.titleBlock}>
               <View style={styles.titleRow}>
-                <Text style={styles.title}>{title}</Text>
+                <Text
+                  style={[styles.title, isCompact && { fontSize: 16 }]}
+                  numberOfLines={1}
+                >
+                  {title}
+                </Text>
                 <View style={styles.liveBadge}>
                   <View style={styles.liveDot} />
                   <Text style={styles.liveText}>OWNER</Text>
                 </View>
               </View>
-              <Text style={styles.subtitle}>
+              <Text style={styles.subtitle} numberOfLines={1}>
                 {lastSyncedAt ? `Synced ${lastSyncedAt}` : "Kwality Central"}
               </Text>
             </View>
@@ -104,6 +122,7 @@ export function OwnerHeader({ title }: { title: string }) {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterRow}
+          style={styles.filterScroll}
         >
           {BRANCH_OPTIONS.map((opt) => {
             const active = branchFilter === opt.id;
@@ -112,16 +131,14 @@ export function OwnerHeader({ title }: { title: string }) {
                 key={opt.id}
                 onPress={() => setBranchFilter(opt.id)}
                 activeOpacity={0.8}
-                style={[
-                  styles.branchChip,
-                  active && styles.branchChipActive,
-                ]}
+                style={[styles.branchChip, active && styles.branchChipActive]}
               >
                 <Text
                   style={[
                     styles.branchChipText,
                     active && styles.branchChipTextActive,
                   ]}
+                  numberOfLines={1}
                 >
                   {opt.label}
                 </Text>
@@ -158,7 +175,6 @@ const styles = StyleSheet.create({
   },
   headerContainer: {
     backgroundColor: OWNER_COLORS.burgundyDark,
-    paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 12,
     gap: 10,
@@ -167,16 +183,23 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
   },
   brandGroup: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     flex: 1,
+    minWidth: 0,
+  },
+  titleBlock: {
+    flex: 1,
+    minWidth: 0,
   },
   logo: {
     width: 44,
     height: 28,
+    flexShrink: 0,
   },
   titleRow: {
     flexDirection: "row",
@@ -188,6 +211,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "800",
     letterSpacing: -0.3,
+    flexShrink: 1,
   },
   liveBadge: {
     flexDirection: "row",
@@ -199,6 +223,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 7,
     paddingVertical: 2,
+    flexShrink: 0,
   },
   liveDot: {
     width: 6,
@@ -221,6 +246,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    flexShrink: 0,
   },
   iconBtn: {
     width: 36,
@@ -232,13 +258,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  filterScroll: {
+    flexGrow: 0,
+  },
   filterRow: {
     flexDirection: "row",
+    alignItems: "center",
     gap: 8,
   },
   branchChip: {
     paddingHorizontal: 13,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 999,
     backgroundColor: "rgba(255,255,255,0.09)",
     borderWidth: 1,

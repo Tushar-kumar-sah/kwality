@@ -7,9 +7,15 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { NativeModules, Platform } from "react-native";
+import { NativeModules, Platform, TurboModuleRegistry } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Branch, Driver, OrderItem, OrderStatus } from "@kwality/shared";
+import {
+  INITIAL_DB,
+  type Branch,
+  type Driver,
+  type OrderItem,
+  type OrderStatus,
+} from "@kwality/shared";
 
 export type DriverAuthStatus = "booting" | "unauthenticated" | "authenticated";
 export type ServerPreset = "production" | "local" | "custom";
@@ -53,7 +59,11 @@ export function detectLocalApiUrl(): string {
   if (Platform.OS === "web") return "http://localhost:3000";
 
   try {
+    const turboSource = TurboModuleRegistry.get<{
+      getConstants?: () => { scriptURL?: string };
+    }>("SourceCode");
     const scriptURL: string | undefined =
+      turboSource?.getConstants?.()?.scriptURL ||
       NativeModules?.SourceCode?.scriptURL;
     if (scriptURL) {
       const host = scriptURL.split("://")[1]?.split(":")[0];
@@ -67,6 +77,48 @@ export function detectLocalApiUrl(): string {
   return Platform.OS === "android"
     ? "http://10.0.2.2:3000"
     : "http://localhost:3000";
+}
+
+function buildInitialDevPreviewState(): DriverScopedState {
+  const drv = { ...INITIAL_DB.drivers[0] };
+  const sanitizeOrder = (o: (typeof INITIAL_DB.orders)[number]): DriverScopedOrder => ({
+    id: o.id,
+    orderNumber: o.orderNumber,
+    branchId: o.branchId,
+    customerName: o.customerName,
+    customerPhone: o.customerPhone,
+    orderType: o.orderType,
+    deliveryAddress: o.deliveryAddress ?? null,
+    scheduledTime: o.scheduledTime,
+    items: o.items,
+    subtotal: o.subtotal,
+    tax: o.tax,
+    deliveryFee: o.deliveryFee,
+    discount: o.discount,
+    total: o.total,
+    status: o.status,
+    driverId: o.driverId,
+    driverName: o.driverName,
+    notes: o.notes,
+    createdAt: o.createdAt,
+    updatedAt: o.updatedAt,
+  });
+
+  const deliveries = INITIAL_DB.orders
+    .filter((o) => o.orderType === "DELIVERY")
+    .map(sanitizeOrder);
+
+  return {
+    driver: drv,
+    branches: INITIAL_DB.branches,
+    assignedOrders: deliveries.filter(
+      (o) => o.driverId === drv.id && !["DELIVERED", "COMPLETED"].includes(o.status)
+    ),
+    openQueueOrders: deliveries.filter((o) => !o.driverId),
+    recentCompletedOrders: deliveries.filter(
+      (o) => o.driverId === drv.id && ["DELIVERED", "COMPLETED"].includes(o.status)
+    ),
+  };
 }
 
 interface StoredDriverSession {
@@ -106,6 +158,7 @@ function buildDriverHeaders(
 
 interface DriverAppContextValue {
   status: DriverAuthStatus;
+  isDevPreview: boolean;
   serverPreset: ServerPreset;
   customUrl: string;
   apiBaseUrl: string;
@@ -117,6 +170,7 @@ interface DriverAppContextValue {
   lastSyncedAt: string | null;
   lastError: string | null;
   clearError: () => void;
+  enterDevPreview: () => void;
   signIn: (
     identifier: string,
     pin: string
@@ -133,6 +187,7 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
   const envDefault = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, "");
 
   const [status, setStatus] = useState<DriverAuthStatus>("booting");
+  const [isDevPreview, setIsDevPreview] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [serverPreset, setServerPreset] = useState<ServerPreset>(
     envDefault ? "custom" : "local"
@@ -181,6 +236,7 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
     async (message?: string) => {
       tokenRef.current = null;
       setToken(null);
+      setIsDevPreview(false);
       setState(null);
       setStatus("unauthenticated");
       if (message) setLastError(message);
@@ -188,6 +244,15 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
     },
     [customUrl, persistSession, serverPreset]
   );
+
+  const enterDevPreview = useCallback(() => {
+    if (typeof __DEV__ !== "undefined" && !__DEV__) return;
+    setIsDevPreview(true);
+    setState(buildInitialDevPreviewState());
+    setLastError(null);
+    setLastSyncedAt("DEV MODE");
+    setStatus("authenticated");
+  }, []);
 
   const fetchDriverState = useCallback(
     async (activeToken: string, baseUrl: string, quiet = false) => {
@@ -256,7 +321,13 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (!saved.token) {
-        if (!cancelled) setStatus("unauthenticated");
+        if (!cancelled) {
+          if (typeof __DEV__ !== "undefined" && __DEV__) {
+            enterDevPreview();
+          } else {
+            setStatus("unauthenticated");
+          }
+        }
         return;
       }
 
@@ -266,35 +337,60 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
           headers: buildDriverHeaders(saved.token),
         });
         if (!verifyRes.ok) {
-          if (!cancelled) setStatus("unauthenticated");
+          if (!cancelled) {
+            if (typeof __DEV__ !== "undefined" && __DEV__) {
+              enterDevPreview();
+            } else {
+              setStatus("unauthenticated");
+            }
+          }
           return;
         }
         const verifyJson = (await verifyRes.json()) as {
           authenticated?: boolean;
         };
         if (!verifyJson.authenticated) {
-          if (!cancelled) setStatus("unauthenticated");
+          if (!cancelled) {
+            if (typeof __DEV__ !== "undefined" && __DEV__) {
+              enterDevPreview();
+            } else {
+              setStatus("unauthenticated");
+            }
+          }
           return;
         }
         if (!cancelled) {
           tokenRef.current = saved.token;
           setToken(saved.token);
+          setIsDevPreview(false);
           const loaded = await fetchDriverState(saved.token, base, false);
-          setStatus(loaded ? "authenticated" : "unauthenticated");
+          if (loaded) {
+            setStatus("authenticated");
+          } else if (typeof __DEV__ !== "undefined" && __DEV__) {
+            enterDevPreview();
+          } else {
+            setStatus("unauthenticated");
+          }
         }
       } catch {
-        if (!cancelled) setStatus("unauthenticated");
+        if (!cancelled) {
+          if (typeof __DEV__ !== "undefined" && __DEV__) {
+            enterDevPreview();
+          } else {
+            setStatus("unauthenticated");
+          }
+        }
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [envDefault, fetchDriverState, localDefault]);
+  }, [enterDevPreview, envDefault, fetchDriverState, localDefault]);
 
   // Background 15s polling while signed in
   useEffect(() => {
-    if (status !== "authenticated" || !token) return;
+    if (status !== "authenticated" || isDevPreview || !token) return;
     const timer = setInterval(() => {
       if (tokenRef.current) {
         void fetchDriverState(tokenRef.current, apiBaseUrl, true);
@@ -364,6 +460,7 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
 
         tokenRef.current = resolvedToken;
         setToken(resolvedToken);
+        setIsDevPreview(false);
         await persistSession(
           resolvedToken,
           data.driver?.id || identifier.trim(),
@@ -410,14 +507,83 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
 
   const refreshState = useCallback(
     async (quiet = false) => {
+      if (isDevPreview) {
+        setLastSyncedAt("DEV MODE");
+        return;
+      }
       if (!tokenRef.current) return;
       await fetchDriverState(tokenRef.current, apiBaseUrl, quiet);
     },
-    [apiBaseUrl, fetchDriverState]
+    [apiBaseUrl, fetchDriverState, isDevPreview]
   );
 
   const mutate = useCallback(
     async (payload: Record<string, unknown>): Promise<boolean> => {
+      if (isDevPreview) {
+        setState((prev) => {
+          if (!prev) return prev;
+          const action = String(payload.action || "");
+          if (action === "TOGGLE_AVAILABILITY") {
+            const nextStatus =
+              payload.status === "AVAILABLE" || payload.status === "OFFLINE"
+                ? payload.status
+                : prev.driver.status === "AVAILABLE"
+                ? "OFFLINE"
+                : "AVAILABLE";
+            return { ...prev, driver: { ...prev.driver, status: nextStatus } };
+          }
+          if (action === "CLAIM_ORDER" && typeof payload.orderId === "string") {
+            const target = prev.openQueueOrders.find((o) => o.id === payload.orderId);
+            if (!target) return prev;
+            const claimed: DriverScopedOrder = {
+              ...target,
+              driverId: prev.driver.id,
+              driverName: prev.driver.name,
+              status: "DRIVER_ASSIGNED",
+            };
+            return {
+              ...prev,
+              driver: { ...prev.driver, status: "BUSY", activeOrderId: claimed.id },
+              assignedOrders: [claimed, ...prev.assignedOrders],
+              openQueueOrders: prev.openQueueOrders.filter((o) => o.id !== target.id),
+            };
+          }
+          if (
+            action === "ADVANCE_DELIVERY" &&
+            typeof payload.orderId === "string" &&
+            typeof payload.status === "string"
+          ) {
+            const target = prev.assignedOrders.find((o) => o.id === payload.orderId);
+            if (!target) return prev;
+            const updatedOrder: DriverScopedOrder = {
+              ...target,
+              status: payload.status,
+            };
+            if (payload.status === "DELIVERED") {
+              return {
+                ...prev,
+                driver: {
+                  ...prev.driver,
+                  status: "AVAILABLE",
+                  activeOrderId: undefined,
+                  completedDeliveries: prev.driver.completedDeliveries + 1,
+                },
+                assignedOrders: prev.assignedOrders.filter((o) => o.id !== target.id),
+                recentCompletedOrders: [updatedOrder, ...prev.recentCompletedOrders],
+              };
+            }
+            return {
+              ...prev,
+              assignedOrders: prev.assignedOrders.map((o) =>
+                o.id === target.id ? updatedOrder : o
+              ),
+            };
+          }
+          return prev;
+        });
+        return true;
+      }
+
       const active = tokenRef.current;
       if (!active) return false;
       setMutating(true);
@@ -463,6 +629,7 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<DriverAppContextValue>(
     () => ({
       status,
+      isDevPreview,
       serverPreset,
       customUrl,
       apiBaseUrl,
@@ -474,6 +641,7 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
       lastSyncedAt,
       lastError,
       clearError: () => setLastError(null),
+      enterDevPreview,
       signIn,
       signOut,
       refreshState,
@@ -481,6 +649,7 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       status,
+      isDevPreview,
       serverPreset,
       customUrl,
       apiBaseUrl,
@@ -490,6 +659,7 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
       mutating,
       lastSyncedAt,
       lastError,
+      enterDevPreview,
       signIn,
       signOut,
       refreshState,

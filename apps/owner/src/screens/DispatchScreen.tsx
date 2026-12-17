@@ -12,11 +12,13 @@ import { Ionicons } from "@expo/vector-icons";
 import type { Order } from "@kwality/shared";
 import { OwnerHeader } from "../components/OwnerHeader";
 import { useOwnerApp } from "../context/OwnerAppContext";
+import { useResponsive } from "../hooks/useResponsive";
 import { getStatusMeta, OWNER_COLORS } from "../theme/ownerTheme";
 
 export function DispatchScreen() {
   const { db, filteredOrders, syncing, mutating, refreshState, mutate } =
     useOwnerApp();
+  const { horizontalPadding, maxContainerWidth, isCompact } = useResponsive();
 
   const [assigningOrder, setAssigningOrder] = useState<Order | null>(null);
 
@@ -35,7 +37,10 @@ export function DispatchScreen() {
       <OwnerHeader title="Dispatch" />
 
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingHorizontal: horizontalPadding },
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={syncing}
@@ -44,180 +49,203 @@ export function DispatchScreen() {
           />
         }
       >
-        {/* Fleet Summary Strip */}
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statLabel}>AVAILABLE</Text>
-            <Text style={[styles.statVal, { color: OWNER_COLORS.emerald }]}>
-              {availableDrivers.length}
-            </Text>
+        <View style={[styles.containerFrame, { maxWidth: maxContainerWidth }]}>
+          {/* Fleet Summary Strip */}
+          <View style={styles.statsRow}>
+            <View style={styles.statCard}>
+              <Text style={styles.statLabel} numberOfLines={1}>
+                AVAILABLE
+              </Text>
+              <Text
+                style={[
+                  styles.statVal,
+                  isCompact && { fontSize: 19 },
+                  { color: OWNER_COLORS.emerald },
+                ]}
+              >
+                {availableDrivers.length}
+              </Text>
+            </View>
+            <View style={styles.statCard}>
+              <Text style={styles.statLabel} numberOfLines={1}>
+                ON ROUTE
+              </Text>
+              <Text
+                style={[
+                  styles.statVal,
+                  isCompact && { fontSize: 19 },
+                  { color: OWNER_COLORS.red },
+                ]}
+              >
+                {busyDrivers.length}
+              </Text>
+            </View>
+            <View style={styles.statCard}>
+              <Text style={styles.statLabel} numberOfLines={1}>
+                DELIVERIES
+              </Text>
+              <Text style={[styles.statVal, isCompact && { fontSize: 19 }]}>
+                {activeDeliveries.length}
+              </Text>
+            </View>
           </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statLabel}>ON ROUTE</Text>
-            <Text style={[styles.statVal, { color: OWNER_COLORS.red }]}>
-              {busyDrivers.length}
-            </Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statLabel}>DELIVERIES</Text>
-            <Text style={styles.statVal}>{activeDeliveries.length}</Text>
-          </View>
-        </View>
 
-        {/* Delivery Queue */}
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>
-            Active Delivery Queue ({activeDeliveries.length})
-          </Text>
-
-          {activeDeliveries.length === 0 ? (
-            <Text style={styles.emptyText}>
-              No pending delivery dispatches right now.
+          {/* Delivery Queue */}
+          <View style={styles.sectionCard}>
+            <Text style={styles.sectionTitle}>
+              Active Delivery Queue ({activeDeliveries.length})
             </Text>
-          ) : (
-            <View style={styles.listGap}>
-              {activeDeliveries.map((ord) => {
-                const meta = getStatusMeta(ord.status);
-                return (
-                  <View key={ord.id} style={styles.deliveryCard}>
-                    <View style={styles.rowBetween}>
-                      <Text style={styles.ordTitle}>
-                        #{ord.orderNumber} — {ord.customerName}
-                      </Text>
-                      <View
-                        style={[
-                          styles.pill,
-                          { backgroundColor: meta.bg },
-                        ]}
-                      >
-                        <Text style={[styles.pillText, { color: meta.text }]}>
-                          {meta.label}
+
+            {activeDeliveries.length === 0 ? (
+              <Text style={styles.emptyText}>
+                No pending delivery dispatches right now.
+              </Text>
+            ) : (
+              <View style={styles.listGap}>
+                {activeDeliveries.map((ord) => {
+                  const meta = getStatusMeta(ord.status);
+                  return (
+                    <View key={ord.id} style={styles.deliveryCard}>
+                      <View style={styles.rowBetween}>
+                        <Text style={styles.ordTitle} numberOfLines={1}>
+                          #{ord.orderNumber} — {ord.customerName}
                         </Text>
+                        <View style={[styles.pill, { backgroundColor: meta.bg }]}>
+                          <Text
+                            style={[styles.pillText, { color: meta.text }]}
+                            numberOfLines={1}
+                          >
+                            {meta.label}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <Text style={styles.addressText}>
+                        {ord.deliveryAddress || "Bakersfield, CA"} •{" "}
+                        {ord.branchId === "california-ave"
+                          ? "Cal Ave"
+                          : "Panama Ln"}
+                      </Text>
+
+                      <View style={styles.rowBetween}>
+                        <Text style={styles.driverTag} numberOfLines={1}>
+                          {ord.driverName
+                            ? `Assigned: ${ord.driverName}`
+                            : "Unassigned"}
+                        </Text>
+                        <TouchableOpacity
+                          disabled={mutating}
+                          onPress={() => setAssigningOrder(ord)}
+                          style={styles.assignBtn}
+                        >
+                          <Ionicons
+                            name="car-outline"
+                            size={14}
+                            color={OWNER_COLORS.white}
+                          />
+                          <Text style={styles.assignBtnText}>
+                            {ord.driverName ? "Reassign" : "Assign Driver"}
+                          </Text>
+                        </TouchableOpacity>
                       </View>
                     </View>
+                  );
+                })}
+              </View>
+            )}
+          </View>
 
-                    <Text style={styles.addressText}>
-                      {ord.deliveryAddress || "Bakersfield, CA"} •{" "}
-                      {ord.branchId === "california-ave"
-                        ? "Cal Ave"
-                        : "Panama Ln"}
-                    </Text>
+          {/* Driver Fleet & Verification */}
+          <View style={styles.sectionCard}>
+            <Text style={styles.sectionTitle}>
+              Driver Fleet ({drivers.length})
+            </Text>
 
-                    <View style={styles.rowBetween}>
-                      <Text style={styles.driverTag}>
-                        {ord.driverName
-                          ? `Assigned: ${ord.driverName}`
-                          : "Unassigned"}
+            <View style={styles.listGap}>
+              {drivers.map((d) => (
+                <View key={d.id} style={styles.driverCard}>
+                  <View style={styles.rowBetween}>
+                    <View style={styles.leftCol}>
+                      <Text style={styles.driverName} numberOfLines={1}>
+                        {d.name}
                       </Text>
-                      <TouchableOpacity
-                        disabled={mutating}
-                        onPress={() => setAssigningOrder(ord)}
-                        style={styles.assignBtn}
+                      <Text style={styles.driverSub} numberOfLines={1}>
+                        {d.vehicle} ({d.licensePlate}) • {d.phone}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.pill,
+                        {
+                          backgroundColor:
+                            d.status === "AVAILABLE"
+                              ? OWNER_COLORS.emeraldBg
+                              : d.status === "BUSY"
+                              ? OWNER_COLORS.amberBg
+                              : OWNER_COLORS.sand,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.pillText,
+                          {
+                            color:
+                              d.status === "AVAILABLE"
+                                ? OWNER_COLORS.emerald
+                                : d.status === "BUSY"
+                                ? OWNER_COLORS.amber
+                                : OWNER_COLORS.muted,
+                          },
+                        ]}
                       >
-                        <Ionicons
-                          name="car-outline"
-                          size={14}
-                          color={OWNER_COLORS.white}
-                        />
-                        <Text style={styles.assignBtnText}>
-                          {ord.driverName ? "Reassign" : "Assign Driver"}
-                        </Text>
-                      </TouchableOpacity>
+                        {d.status}
+                      </Text>
                     </View>
                   </View>
-                );
-              })}
-            </View>
-          )}
-        </View>
 
-        {/* Driver Fleet & Verification */}
-        <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>
-            Driver Fleet ({drivers.length})
-          </Text>
-
-          <View style={styles.listGap}>
-            {drivers.map((d) => (
-              <View key={d.id} style={styles.driverCard}>
-                <View style={styles.rowBetween}>
-                  <View>
-                    <Text style={styles.driverName}>{d.name}</Text>
-                    <Text style={styles.driverSub}>
-                      {d.vehicle} ({d.licensePlate}) • {d.phone}
+                  <View style={styles.driverBottomRow}>
+                    <Text style={styles.metricsText}>
+                      {d.completedDeliveries} deliveries • ⭐ {d.rating}
                     </Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.pill,
-                      {
-                        backgroundColor:
-                          d.status === "AVAILABLE"
-                            ? OWNER_COLORS.emeraldBg
-                            : d.status === "BUSY"
-                            ? OWNER_COLORS.amberBg
-                            : OWNER_COLORS.sand,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.pillText,
-                        {
-                          color:
-                            d.status === "AVAILABLE"
-                              ? OWNER_COLORS.emerald
-                              : d.status === "BUSY"
-                              ? OWNER_COLORS.amber
-                              : OWNER_COLORS.muted,
-                        },
-                      ]}
-                    >
-                      {d.status}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.rowBetween}>
-                  <Text style={styles.metricsText}>
-                    {d.completedDeliveries} deliveries • ⭐ {d.rating}
-                  </Text>
-                  <TouchableOpacity
-                    disabled={mutating}
-                    onPress={() =>
-                      void mutate({
-                        action: "TOGGLE_DRIVER_VERIFY",
-                        driverId: d.id,
-                      })
-                    }
-                    style={[
-                      styles.verifyBtn,
-                      d.verified ? styles.verifiedBg : styles.pendingVerifyBg,
-                    ]}
-                  >
-                    <Ionicons
-                      name={d.verified ? "checkmark-circle" : "time-outline"}
-                      size={14}
-                      color={
-                        d.verified ? OWNER_COLORS.emerald : OWNER_COLORS.red
+                    <TouchableOpacity
+                      disabled={mutating}
+                      onPress={() =>
+                        void mutate({
+                          action: "TOGGLE_DRIVER_VERIFY",
+                          driverId: d.id,
+                        })
                       }
-                    />
-                    <Text
                       style={[
-                        styles.verifyText,
-                        {
-                          color: d.verified
-                            ? OWNER_COLORS.emerald
-                            : OWNER_COLORS.red,
-                        },
+                        styles.verifyBtn,
+                        d.verified ? styles.verifiedBg : styles.pendingVerifyBg,
                       ]}
                     >
-                      {d.verified ? "Verified Driver" : "Approve Driver"}
-                    </Text>
-                  </TouchableOpacity>
+                      <Ionicons
+                        name={d.verified ? "checkmark-circle" : "time-outline"}
+                        size={14}
+                        color={
+                          d.verified ? OWNER_COLORS.emerald : OWNER_COLORS.red
+                        }
+                      />
+                      <Text
+                        style={[
+                          styles.verifyText,
+                          {
+                            color: d.verified
+                              ? OWNER_COLORS.emerald
+                              : OWNER_COLORS.red,
+                          },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {d.verified ? "Verified" : "Approve Driver"}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
-              </View>
-            ))}
+              ))}
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -232,10 +260,13 @@ export function DispatchScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.rowBetween}>
-              <Text style={styles.modalTitle}>
+              <Text style={styles.modalTitle} numberOfLines={1}>
                 Assign Driver • #{assigningOrder?.orderNumber}
               </Text>
-              <TouchableOpacity onPress={() => setAssigningOrder(null)}>
+              <TouchableOpacity
+                onPress={() => setAssigningOrder(null)}
+                hitSlop={8}
+              >
                 <Ionicons name="close" size={20} color={OWNER_COLORS.ink} />
               </TouchableOpacity>
             </View>
@@ -256,9 +287,11 @@ export function DispatchScreen() {
                   }}
                   style={styles.pickRow}
                 >
-                  <View>
-                    <Text style={styles.driverName}>{d.name}</Text>
-                    <Text style={styles.driverSub}>
+                  <View style={styles.leftCol}>
+                    <Text style={styles.driverName} numberOfLines={1}>
+                      {d.name}
+                    </Text>
+                    <Text style={styles.driverSub} numberOfLines={1}>
                       {d.status} • {d.vehicle} • ⭐ {d.rating}
                     </Text>
                   </View>
@@ -283,8 +316,12 @@ const styles = StyleSheet.create({
     backgroundColor: OWNER_COLORS.ivory,
   },
   scroll: {
-    padding: 16,
+    paddingTop: 14,
     paddingBottom: 28,
+  },
+  containerFrame: {
+    width: "100%",
+    alignSelf: "center",
     gap: 14,
   },
   statsRow: {
@@ -296,13 +333,15 @@ const styles = StyleSheet.create({
     backgroundColor: OWNER_COLORS.white,
     borderRadius: 16,
     padding: 13,
+    minHeight: 76,
+    justifyContent: "space-between",
     borderWidth: 1,
     borderColor: OWNER_COLORS.border,
   },
   statLabel: {
     fontSize: 10,
     fontWeight: "800",
-    letterSpacing: 0.7,
+    letterSpacing: 0.6,
     color: OWNER_COLORS.muted,
   },
   statVal: {
@@ -339,7 +378,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderWidth: 1,
     borderColor: OWNER_COLORS.border,
-    gap: 7,
+    gap: 8,
   },
   rowBetween: {
     flexDirection: "row",
@@ -347,16 +386,22 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 8,
   },
+  leftCol: {
+    flex: 1,
+    minWidth: 0,
+  },
   ordTitle: {
     fontSize: 14,
     fontWeight: "800",
     color: OWNER_COLORS.ink,
     flex: 1,
+    minWidth: 0,
   },
   pill: {
     borderRadius: 999,
     paddingHorizontal: 9,
     paddingVertical: 4,
+    flexShrink: 0,
   },
   pillText: {
     fontSize: 10,
@@ -365,8 +410,11 @@ const styles = StyleSheet.create({
   addressText: {
     fontSize: 12,
     color: OWNER_COLORS.muted,
+    lineHeight: 17,
   },
   driverTag: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 12,
     fontWeight: "700",
     color: OWNER_COLORS.ink,
@@ -378,7 +426,8 @@ const styles = StyleSheet.create({
     backgroundColor: OWNER_COLORS.red,
     borderRadius: 999,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    minHeight: 32,
+    flexShrink: 0,
   },
   assignBtnText: {
     color: OWNER_COLORS.white,
@@ -391,7 +440,14 @@ const styles = StyleSheet.create({
     padding: 12,
     borderWidth: 1,
     borderColor: OWNER_COLORS.border,
+    gap: 9,
+  },
+  driverBottomRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 8,
+    flexWrap: "wrap",
   },
   driverName: {
     fontSize: 14,
@@ -414,8 +470,9 @@ const styles = StyleSheet.create({
     gap: 5,
     borderRadius: 999,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    minHeight: 30,
     borderWidth: 1,
+    flexShrink: 0,
   },
   verifiedBg: {
     backgroundColor: OWNER_COLORS.emeraldBg,
@@ -433,15 +490,20 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "rgba(26, 6, 9, 0.55)",
     justifyContent: "center",
+    alignItems: "center",
     padding: 20,
   },
   modalCard: {
+    width: "100%",
+    maxWidth: 480,
     backgroundColor: OWNER_COLORS.ivory,
     borderRadius: 22,
     padding: 18,
     gap: 14,
   },
   modalTitle: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 17,
     fontWeight: "800",
     color: OWNER_COLORS.ink,
@@ -450,6 +512,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 10,
     backgroundColor: OWNER_COLORS.white,
     borderRadius: 14,
     padding: 12,

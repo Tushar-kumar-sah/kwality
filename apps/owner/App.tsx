@@ -1,7 +1,7 @@
 import React from "react";
 import { ActivityIndicator, Image, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { NavigationContainer } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
@@ -25,6 +25,8 @@ const Stack = createNativeStackNavigator<OwnerStackParamList>();
 
 function OwnerTabs() {
   const { activeOrderCount } = useOwnerApp();
+  const insets = useSafeAreaInsets();
+  const bottomPad = Math.max(insets.bottom, 8);
 
   return (
     <Tab.Navigator
@@ -35,9 +37,13 @@ function OwnerTabs() {
         tabBarStyle: {
           backgroundColor: OWNER_COLORS.ivory,
           borderTopColor: OWNER_COLORS.border,
-          height: 64,
-          paddingBottom: 8,
+          borderTopWidth: 1,
+          height: 56 + bottomPad,
+          paddingBottom: bottomPad,
           paddingTop: 6,
+        },
+        tabBarItemStyle: {
+          justifyContent: "center",
         },
         tabBarLabelStyle: {
           fontSize: 11,

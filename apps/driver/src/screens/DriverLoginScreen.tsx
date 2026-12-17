@@ -22,7 +22,7 @@ import {
 import { DRIVER_COLORS } from "../theme/driverTheme";
 
 export function DriverLoginScreen() {
-  const { signIn, serverPreset, customUrl, apiBaseUrl, setServerConfig } =
+  const { signIn, enterDevPreview, serverPreset, customUrl, apiBaseUrl, setServerConfig } =
     useDriverApp();
 
   const [identifier, setIdentifier] = useState("");
@@ -173,6 +173,21 @@ export function DriverLoginScreen() {
                 </>
               )}
             </TouchableOpacity>
+
+            {typeof __DEV__ !== "undefined" && __DEV__ ? (
+              <TouchableOpacity
+                onPress={enterDevPreview}
+                activeOpacity={0.85}
+                style={styles.devBtn}
+              >
+                <Ionicons
+                  name="flash-outline"
+                  size={15}
+                  color={DRIVER_COLORS.burgundyDark}
+                />
+                <Text style={styles.devBtnText}>Dev Preview (Skip Login)</Text>
+              </TouchableOpacity>
+            ) : null}
 
             <TouchableOpacity
               onPress={() => setShowServerPanel((p) => !p)}
@@ -393,6 +408,20 @@ const styles = StyleSheet.create({
   signInBtnText: {
     color: DRIVER_COLORS.white,
     fontSize: 15,
+    fontWeight: "800",
+  },
+  devBtn: {
+    backgroundColor: DRIVER_COLORS.champagne,
+    borderRadius: 12,
+    height: 42,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  devBtnText: {
+    color: DRIVER_COLORS.burgundyDark,
+    fontSize: 13,
     fontWeight: "800",
   },
   serverToggle: {

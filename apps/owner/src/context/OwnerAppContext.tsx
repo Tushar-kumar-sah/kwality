@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { NativeModules, Platform } from "react-native";
+import { NativeModules, Platform, TurboModuleRegistry } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { BranchId, KwalityDatabase, Order } from "@kwality/shared";
 
@@ -22,7 +22,11 @@ export function detectLocalApiUrl(): string {
   if (Platform.OS === "web") return "http://localhost:3000";
 
   try {
+    const turboSource = TurboModuleRegistry.get<{
+      getConstants?: () => { scriptURL?: string };
+    }>("SourceCode");
     const scriptURL: string | undefined =
+      turboSource?.getConstants?.()?.scriptURL ||
       NativeModules?.SourceCode?.scriptURL;
     if (scriptURL) {
       const host = scriptURL.split("://")[1]?.split(":")[0];
