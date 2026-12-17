@@ -245,7 +245,19 @@ export async function verifyAdminCredentials(
   return { ok: true, subject };
 }
 
+function extractBearerToken(req: NextRequest): string | undefined {
+  const auth = req.headers.get("authorization");
+  if (!auth) return undefined;
+  const match = auth.match(/^Bearer\s+(.+)$/i);
+  return match?.[1]?.trim() || undefined;
+}
+
 export function verifySameOrigin(req: NextRequest): boolean {
+  // Explicit Authorization Bearer requests are immune to ambient browser cookie CSRF
+  if (extractBearerToken(req)) {
+    return true;
+  }
+
   const origin = req.headers.get("origin");
   const referer = req.headers.get("referer");
   const host =
@@ -276,7 +288,8 @@ export function verifySameOrigin(req: NextRequest): boolean {
 export async function requireAdminRequest(
   req: NextRequest
 ): Promise<AdminSessionPayload | null> {
-  const token = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
+  const token =
+    req.cookies.get(ADMIN_COOKIE_NAME)?.value || extractBearerToken(req);
   if (!token) return null;
   const cfg = await resolveEffectiveAdminConfig();
   return verifyAdminSessionToken(token, cfg);

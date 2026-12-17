@@ -118,8 +118,13 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const includeBearerToken =
+    req.headers.get("x-kwality-client")?.trim() === "owner-mobile";
+
   const res = NextResponse.json(
-    { ok: true, subject: auth.subject },
+    includeBearerToken
+      ? { ok: true, subject: auth.subject, token }
+      : { ok: true, subject: auth.subject },
     { headers: { "Cache-Control": "no-store" } }
   );
   const cookieOpts = buildAdminCookieOptions(req);
