@@ -155,3 +155,10 @@ model AdminAccess {
   active       Boolean  @default(true)
   updatedAt    DateTime @updatedAt
 }
+
+model DriverAccess {
+  driverId  String   @id
+  pinHash   String
+  active    Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}

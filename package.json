@@ -6,6 +6,7 @@
     "dev:web": "pnpm --filter @kwality/web dev",
     "dev:mobile": "pnpm --filter @kwality/mobile start",
     "dev:owner": "pnpm --filter @kwality/owner start",
+    "dev:driver": "pnpm --filter @kwality/driver start",
     "build": "pnpm --filter @kwality/shared exec prisma generate --schema=prisma/schema.prisma && pnpm --filter @kwality/web build",
     "start": "pnpm --filter @kwality/web start"
   },
