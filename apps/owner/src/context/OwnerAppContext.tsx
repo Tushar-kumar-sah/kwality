@@ -9,7 +9,15 @@ import React, {
 } from "react";
 import { NativeModules, Platform, TurboModuleRegistry } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { BranchId, KwalityDatabase, Order } from "@kwality/shared";
+import {
+  KWALITY_TOPICS,
+  subscribeKwalityRealtime,
+  type BranchId,
+  type KwalityDatabase,
+  type KwalityRealtimeStatus,
+  type Order,
+} from "@kwality/shared";
+import { registerOwnerPushToken } from "../utils/registerPush";
 
 export type AuthStatus = "booting" | "unauthenticated" | "authenticated";
 export type ServerPreset = "production" | "local" | "custom";
@@ -95,6 +103,7 @@ interface OwnerAppContextValue {
   pickupCount: number;
   syncing: boolean;
   mutating: boolean;
+  realtimeStatus: KwalityRealtimeStatus;
   lastSyncedAt: string | null;
   lastError: string | null;
   clearError: () => void;
@@ -126,6 +135,8 @@ export function OwnerAppProvider({ children }: { children: React.ReactNode }) {
   const [branchFilter, setBranchFilter] = useState<BranchId | "ALL">("ALL");
   const [syncing, setSyncing] = useState(false);
   const [mutating, setMutating] = useState(false);
+  const [realtimeStatus, setRealtimeStatus] =
+    useState<KwalityRealtimeStatus>("disconnected");
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
 
@@ -284,16 +295,66 @@ export function OwnerAppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [envDefault, fetchAdminState, localDefault]);
 
-  // Background auto-sync every 20 seconds while authenticated
+  // Live Supabase Realtime WebSocket subscription for instant orders, fleet & GPS updates
   useEffect(() => {
-    if (status !== "authenticated" || !token) return;
+    if (status !== "authenticated" || !token) {
+      setRealtimeStatus("disconnected");
+      return;
+    }
+    const handle = subscribeKwalityRealtime({
+      supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
+      publishableKey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+      topics: [KWALITY_TOPICS.owner],
+      onStatusChange: setRealtimeStatus,
+      onEvent: (_topic, payload) => {
+        if (
+          payload.type === "DRIVER_LOCATION" &&
+          payload.driverId &&
+          typeof payload.lat === "number" &&
+          typeof payload.lng === "number"
+        ) {
+          setDb((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  drivers: prev.drivers.map((d) =>
+                    d.id === payload.driverId
+                      ? {
+                          ...d,
+                          currentLat: payload.lat,
+                          currentLng: payload.lng,
+                          lastLocationAt: new Date(payload.ts).toISOString(),
+                        }
+                      : d
+                  ),
+                }
+              : prev
+          );
+          return;
+        }
+        if (tokenRef.current) {
+          void fetchAdminState(tokenRef.current, apiBaseUrl, true);
+        }
+      },
+    });
+
+    // Safety fallback poll every 60s
     const timer = setInterval(() => {
       if (tokenRef.current) {
         void fetchAdminState(tokenRef.current, apiBaseUrl, true);
       }
-    }, 20000);
-    return () => clearInterval(timer);
+    }, 60000);
+    return () => {
+      handle.close();
+      clearInterval(timer);
+    };
   }, [apiBaseUrl, fetchAdminState, status, token]);
+
+  // Register Owner device Expo push token upon sign-in
+  useEffect(() => {
+    if (status !== "authenticated" || !token) return;
+    void registerOwnerPushToken(apiBaseUrl, buildAdminHeaders(token));
+  }, [apiBaseUrl, status, token]);
 
   const setServerConfig = useCallback(
     async (preset: ServerPreset, nextCustom?: string) => {
@@ -483,6 +544,7 @@ export function OwnerAppProvider({ children }: { children: React.ReactNode }) {
       pickupCount,
       syncing,
       mutating,
+      realtimeStatus,
       lastSyncedAt,
       lastError,
       clearError: () => setLastError(null),
@@ -508,6 +570,7 @@ export function OwnerAppProvider({ children }: { children: React.ReactNode }) {
       pickupCount,
       syncing,
       mutating,
+      realtimeStatus,
       lastSyncedAt,
       lastError,
       signIn,

@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { prisma } from "@kwality/shared/prisma";
 import { getStripeClient } from "@/lib/stripe";
 import { notifyCustomerOrder, notifyOwners } from "@/lib/pushNotifications";
+import { broadcastOrderUpdate } from "@/lib/realtimeBroadcast";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +71,7 @@ export async function POST(req: NextRequest) {
             },
           });
           if (newlyPaid) {
-            void Promise.all([
+            await Promise.all([
               notifyOwners(
                 `New Paid Order #${order.orderNumber}`,
                 `${order.orderType} • $${order.total.toFixed(2)} — ${order.customerName}`,
@@ -82,6 +83,14 @@ export async function POST(req: NextRequest) {
                 "Your payment is confirmed and the Kwality kitchen has received your order.",
                 { type: "ORDER_STATUS", orderNumber: order.orderNumber, status: nextStatus }
               ),
+              broadcastOrderUpdate({
+                type: "ORDER_PAID",
+                orderNumber: order.orderNumber,
+                orderId: order.id,
+                status: nextStatus,
+                branchId: order.branchId,
+                includeDriversQueue: order.orderType === "DELIVERY",
+              }),
             ]);
           }
         }

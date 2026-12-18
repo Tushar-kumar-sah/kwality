@@ -4,6 +4,7 @@ import { requireAdminRequest } from "@/lib/adminServerAuth";
 import { sanitizePublicOrder } from "@/lib/publicOrder";
 import { getStripeClient } from "@/lib/stripe";
 import { notifyCustomerOrder, notifyOwners } from "@/lib/pushNotifications";
+import { broadcastOrderUpdate } from "@/lib/realtimeBroadcast";
 
 export const dynamic = "force-dynamic";
 
@@ -82,7 +83,7 @@ export async function GET(req: NextRequest) {
         include: { items: true },
       });
       if (newlyPaid) {
-        void Promise.all([
+        await Promise.all([
           notifyOwners(
             `New Paid Order #${updated.orderNumber}`,
             `${updated.orderType} • $${updated.total.toFixed(2)} — ${updated.customerName}`,
@@ -94,6 +95,14 @@ export async function GET(req: NextRequest) {
             "Your payment is confirmed and the Kwality kitchen has received your order.",
             { type: "ORDER_STATUS", orderNumber: updated.orderNumber, status: updated.status }
           ),
+          broadcastOrderUpdate({
+            type: "ORDER_PAID",
+            orderNumber: updated.orderNumber,
+            orderId: updated.id,
+            status: updated.status,
+            branchId: updated.branchId,
+            includeDriversQueue: updated.orderType === "DELIVERY",
+          }),
         ]);
       }
       return NextResponse.json({

@@ -9,13 +9,19 @@ import React, {
 } from "react";
 import { NativeModules, Platform, TurboModuleRegistry } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Location from "expo-location";
 import {
   INITIAL_DB,
+  KWALITY_TOPICS,
+  kwalityDriverTopic,
+  subscribeKwalityRealtime,
   type Branch,
   type Driver,
+  type KwalityRealtimeStatus,
   type OrderItem,
   type OrderStatus,
 } from "@kwality/shared";
+import { registerDriverPushToken } from "../utils/registerPush";
 
 export type DriverAuthStatus = "booting" | "unauthenticated" | "authenticated";
 export type ServerPreset = "production" | "local" | "custom";
@@ -168,8 +174,10 @@ interface DriverAppContextValue {
   setServerConfig: (preset: ServerPreset, customUrl?: string) => Promise<void>;
   state: DriverScopedState | null;
   driver: Driver | null;
+  driverCoords: { lat: number; lng: number } | null;
   syncing: boolean;
   mutating: boolean;
+  realtimeStatus: KwalityRealtimeStatus;
   lastSyncedAt: string | null;
   lastError: string | null;
   clearError: () => void;
@@ -203,8 +211,11 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
     envDefault || PRODUCTION_API_URL
   );
   const [state, setState] = useState<DriverScopedState | null>(null);
+  const [driverCoords, setDriverCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [mutating, setMutating] = useState(false);
+  const [realtimeStatus, setRealtimeStatus] =
+    useState<KwalityRealtimeStatus>("disconnected");
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
 
@@ -400,16 +411,85 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [enterDevPreview, envDefault, fetchDriverState, localDefault]);
 
-  // Background 15s polling while signed in
+  // Live Supabase Realtime WebSocket subscription for instant queue & assigned runs
   useEffect(() => {
-    if (status !== "authenticated" || isDevPreview || !token) return;
+    if (status !== "authenticated" || isDevPreview || !token || !state?.driver.id) {
+      setRealtimeStatus("disconnected");
+      return;
+    }
+
+    const handle = subscribeKwalityRealtime({
+      supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
+      publishableKey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+      topics: [KWALITY_TOPICS.drivers, kwalityDriverTopic(state.driver.id)],
+      onStatusChange: setRealtimeStatus,
+      onEvent: () => {
+        if (tokenRef.current) {
+          void fetchDriverState(tokenRef.current, apiBaseUrl, true);
+        }
+      },
+    });
+
+    // Safety fallback poll every 60s
     const timer = setInterval(() => {
       if (tokenRef.current) {
         void fetchDriverState(tokenRef.current, apiBaseUrl, true);
       }
-    }, 15000);
-    return () => clearInterval(timer);
-  }, [apiBaseUrl, fetchDriverState, status, token]);
+    }, 60000);
+    return () => {
+      handle.close();
+      clearInterval(timer);
+    };
+  }, [apiBaseUrl, fetchDriverState, isDevPreview, state?.driver.id, status, token]);
+
+  // Register Expo Push token when authenticated against live server
+  useEffect(() => {
+    if (status !== "authenticated" || isDevPreview || !token) return;
+    void registerDriverPushToken(apiBaseUrl, buildDriverHeaders(token));
+  }, [apiBaseUrl, isDevPreview, status, token]);
+
+  // Stream live GPS coordinates every 12s while shift is Online / Busy
+  useEffect(() => {
+    if (status !== "authenticated" || Platform.OS === "web") return;
+    if (state?.driver.status === "OFFLINE") return;
+
+    let cancelled = false;
+    const sendPing = async () => {
+      try {
+        const perm = await Location.requestForegroundPermissionsAsync();
+        if (perm.status !== "granted" || cancelled) return;
+        const pos = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        if (cancelled) return;
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setDriverCoords({ lat, lng });
+
+        if (!isDevPreview && tokenRef.current) {
+          await fetch(`${apiBaseUrl}/api/driver/location`, {
+            method: "POST",
+            credentials: "include",
+            headers: buildDriverHeaders(tokenRef.current, {
+              "Content-Type": "application/json",
+            }),
+            body: JSON.stringify({ lat, lng }),
+          });
+        }
+      } catch {
+        // ignore transient GPS errors
+      }
+    };
+
+    void sendPing();
+    const timer = setInterval(() => {
+      void sendPing();
+    }, 12000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [apiBaseUrl, isDevPreview, state?.driver.status, status]);
 
   const setServerConfig = useCallback(
     async (preset: ServerPreset, nextCustom?: string) => {
@@ -648,8 +728,10 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
       setServerConfig,
       state,
       driver: state?.driver ?? null,
+      driverCoords,
       syncing,
       mutating,
+      realtimeStatus,
       lastSyncedAt,
       lastError,
       clearError: () => setLastError(null),
@@ -667,8 +749,10 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
       apiBaseUrl,
       setServerConfig,
       state,
+      driverCoords,
       syncing,
       mutating,
+      realtimeStatus,
       lastSyncedAt,
       lastError,
       enterDevPreview,

@@ -9,6 +9,8 @@ import { NativeModules, Platform, TurboModuleRegistry } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   INITIAL_DB,
+  KWALITY_TOPICS,
+  subscribeKwalityRealtime,
   type Branch,
   type BranchId,
   type Coupon,
@@ -134,6 +136,19 @@ export function MobileAppProvider({
 
   useEffect(() => {
     refreshMenu();
+  }, [refreshMenu]);
+
+  // Live Supabase Realtime WebSocket subscription for instant menu, price, branch-pause & promo sync
+  useEffect(() => {
+    const handle = subscribeKwalityRealtime({
+      supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
+      publishableKey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+      topics: [KWALITY_TOPICS.catalog],
+      onEvent: () => {
+        void refreshMenu();
+      },
+    });
+    return () => handle.close();
   }, [refreshMenu]);
 
   useEffect(() => {

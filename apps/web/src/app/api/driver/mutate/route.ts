@@ -7,6 +7,12 @@ import {
   verifySameOrigin,
 } from "@/lib/driverServerAuth";
 import { notifyCustomerOrder, notifyOwners } from "@/lib/pushNotifications";
+import { uploadBase64ImageToSupabase } from "@/lib/supabaseStorage";
+import {
+  broadcastKwalityEvents,
+  broadcastOrderUpdate,
+  KWALITY_TOPICS,
+} from "@/lib/realtimeBroadcast";
 
 export const dynamic = "force-dynamic";
 
@@ -43,13 +49,15 @@ export async function POST(req: NextRequest) {
   }
 
   const driver = auth.driver;
-  let body: { action?: unknown; status?: unknown; orderId?: unknown };
+  let body: {
+    action?: unknown;
+    status?: unknown;
+    orderId?: unknown;
+    deliveryPhotoBase64?: unknown;
+    deliveryPhotoMimeType?: unknown;
+  };
   try {
-    body = (await req.json()) as {
-      action?: unknown;
-      status?: unknown;
-      orderId?: unknown;
-    };
+    body = (await req.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
   }
@@ -74,6 +82,12 @@ export async function POST(req: NextRequest) {
         where: { id: driver.id },
         data: { status: nextStatus },
       });
+      await broadcastKwalityEvents([
+        {
+          topic: KWALITY_TOPICS.owner,
+          payload: { type: "DRIVER_STATUS", driverId: driver.id, status: nextStatus },
+        },
+      ]);
       break;
     }
 
@@ -138,6 +152,16 @@ export async function POST(req: NextRequest) {
         `${driver.name.split(" ")[0]} is heading to Kwality to pick up your order.`,
         { type: "ORDER_STATUS", orderNumber: order.orderNumber, status: "DRIVER_ASSIGNED" }
       );
+      await broadcastOrderUpdate({
+        type: "DRIVER_ASSIGNED",
+        orderNumber: order.orderNumber,
+        orderId: order.id,
+        status: "DRIVER_ASSIGNED",
+        branchId: order.branchId,
+        driverId: driver.id,
+        driverFirstName: driver.name.split(" ")[0],
+        includeDriversQueue: true,
+      });
       break;
     }
 
@@ -174,10 +198,29 @@ export async function POST(req: NextRequest) {
       }
 
       if (body.status === "DELIVERED") {
+        let deliveryPhotoUrl: string | undefined;
+        if (
+          typeof body.deliveryPhotoBase64 === "string" &&
+          body.deliveryPhotoBase64.trim()
+        ) {
+          const uploaded = await uploadBase64ImageToSupabase(
+            "deliveries",
+            order.orderNumber,
+            body.deliveryPhotoBase64,
+            typeof body.deliveryPhotoMimeType === "string"
+              ? body.deliveryPhotoMimeType
+              : "image/jpeg"
+          );
+          if (uploaded) deliveryPhotoUrl = uploaded;
+        }
         await prisma.$transaction([
           prisma.order.update({
             where: { id: order.id },
-            data: { status: "DELIVERED", deliveredAt: new Date() },
+            data: {
+              status: "DELIVERED",
+              deliveredAt: new Date(),
+              ...(deliveryPhotoUrl ? { deliveryPhotoUrl } : {}),
+            },
           }),
           prisma.driver.update({
             where: { id: driver.id },
@@ -199,6 +242,16 @@ export async function POST(req: NextRequest) {
           "Enjoy your meal from Kwality Indian Cuisine & Ice Cream!",
           { type: "ORDER_STATUS", orderNumber: order.orderNumber, status: "DELIVERED" }
         );
+        await broadcastOrderUpdate({
+          type: "ORDER_UPDATED",
+          orderNumber: order.orderNumber,
+          orderId: order.id,
+          status: "DELIVERED",
+          branchId: order.branchId,
+          driverId: driver.id,
+          driverFirstName: driver.name.split(" ")[0],
+          includeDriversQueue: true,
+        });
       } else {
         await prisma.order.update({
           where: { id: order.id },
@@ -215,6 +268,15 @@ export async function POST(req: NextRequest) {
           `${driver.name.split(" ")[0]} is on the way with your Kwality order.`,
           { type: "ORDER_STATUS", orderNumber: order.orderNumber, status: body.status }
         );
+        await broadcastOrderUpdate({
+          type: "ORDER_UPDATED",
+          orderNumber: order.orderNumber,
+          orderId: order.id,
+          status: body.status,
+          branchId: order.branchId,
+          driverId: driver.id,
+          driverFirstName: driver.name.split(" ")[0],
+        });
       }
       break;
     }

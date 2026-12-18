@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import {
+  Alert,
   FlatList,
   Image,
   Modal,
@@ -12,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import type { BranchId, MenuItem } from "@kwality/shared";
 import { resolveMedia } from "../assets/mediaMap";
 import { OwnerHeader } from "../components/OwnerHeader";
@@ -30,6 +32,30 @@ export function MenuManageScreen() {
   >("ALL");
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [priceDraft, setPriceDraft] = useState("");
+  const [showAddDish, setShowAddDish] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newPrice, setNewPrice] = useState("");
+  const [newDesc, setNewDesc] = useState("");
+  const [newCategory, setNewCategory] = useState("North Indian Station");
+  const [newVeg, setNewVeg] = useState(true);
+  const [newPhotoBase64, setNewPhotoBase64] = useState<string | null>(null);
+  const [newPhotoMime, setNewPhotoMime] = useState("image/jpeg");
+
+  const pickDishImage = async () => {
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        quality: 0.5,
+        base64: true,
+      });
+      if (!res.canceled && res.assets?.[0]?.base64) {
+        setNewPhotoBase64(res.assets[0].base64);
+        setNewPhotoMime(res.assets[0].mimeType || "image/jpeg");
+      }
+    } catch {
+      Alert.alert("Photo Picker", "Unable to open photo library.");
+    }
+  };
 
   const menuItems = db?.menuItems ?? [];
 
@@ -81,7 +107,8 @@ export function MenuManageScreen() {
         ]}
       >
         <View style={[styles.controlsInner, { maxWidth: maxContainerWidth }]}>
-          <View style={styles.searchBar}>
+          <View style={styles.searchRow}>
+            <View style={[styles.searchBar, { flex: 1 }]}>
             <Ionicons name="search" size={16} color={OWNER_COLORS.muted} />
             <TextInput
               value={query}
@@ -99,6 +126,14 @@ export function MenuManageScreen() {
                 />
               </TouchableOpacity>
             ) : null}
+            </View>
+            <TouchableOpacity
+              onPress={() => setShowAddDish(true)}
+              style={styles.addDishBtn}
+            >
+              <Ionicons name="add" size={16} color={OWNER_COLORS.white} />
+              <Text style={styles.addDishBtnText}>Add</Text>
+            </TouchableOpacity>
           </View>
 
           <View style={styles.availRow}>
@@ -188,7 +223,11 @@ export function MenuManageScreen() {
             <View style={[styles.dishCard, isTablet && { flex: 1 }]}>
               <View style={styles.dishTop}>
                 <Image
-                  source={resolveMedia(item.image)}
+                  source={
+                    item.image.startsWith("http")
+                      ? { uri: item.image }
+                      : resolveMedia(item.image)
+                  }
                   style={styles.dishImg}
                 />
                 <View style={styles.dishMeta}>
@@ -347,6 +386,135 @@ export function MenuManageScreen() {
             >
               <Text style={styles.modalSaveText}>Save Live Price</Text>
             </TouchableOpacity>
+
+            <TouchableOpacity
+              disabled={mutating}
+              onPress={() => {
+                if (!editingItem) return;
+                Alert.alert(
+                  "Delete Dish?",
+                  `Remove "${editingItem.name}" from Website, User App, and Owner Menu?`,
+                  [
+                    { text: "Cancel", style: "cancel" },
+                    {
+                      text: "Delete",
+                      style: "destructive",
+                      onPress: async () => {
+                        const ok = await mutate({
+                          action: "DELETE_MENU_ITEM",
+                          itemId: editingItem.id,
+                        });
+                        if (ok) setEditingItem(null);
+                      },
+                    },
+                  ]
+                );
+              }}
+              style={styles.modalDeleteBtn}
+            >
+              <Text style={styles.modalDeleteText}>Delete Dish</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Add Dish Modal */}
+      <Modal
+        visible={showAddDish}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowAddDish(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHead}>
+              <Text style={styles.modalTitle}>Add New Menu Dish</Text>
+              <TouchableOpacity onPress={() => setShowAddDish(false)}>
+                <Ionicons name="close" size={20} color={OWNER_COLORS.ink} />
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              value={newName}
+              onChangeText={setNewName}
+              placeholder="Dish Name *"
+              placeholderTextColor="#9A8984"
+              style={styles.modalInput}
+            />
+            <TextInput
+              value={newPrice}
+              onChangeText={setNewPrice}
+              placeholder="Price e.g. 14.99 *"
+              placeholderTextColor="#9A8984"
+              keyboardType="decimal-pad"
+              style={styles.modalInput}
+            />
+            <TextInput
+              value={newCategory}
+              onChangeText={setNewCategory}
+              placeholder="Category (e.g. North Indian Station)"
+              placeholderTextColor="#9A8984"
+              style={styles.modalInput}
+            />
+            <TextInput
+              value={newDesc}
+              onChangeText={setNewDesc}
+              placeholder="Short description"
+              placeholderTextColor="#9A8984"
+              style={styles.modalInput}
+            />
+            <View style={styles.addOptionsRow}>
+              <TouchableOpacity
+                onPress={() => setNewVeg((v) => !v)}
+                style={[
+                  styles.smallToggleBtn,
+                  newVeg && { backgroundColor: OWNER_COLORS.emeraldBg, borderColor: "#BBF7D0" },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.smallToggleText,
+                    { color: newVeg ? OWNER_COLORS.emerald : OWNER_COLORS.red },
+                  ]}
+                >
+                  {newVeg ? "Vegetarian" : "Non-Veg"}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => void pickDishImage()}
+                style={styles.smallToggleBtn}
+              >
+                <Ionicons name="image-outline" size={14} color={OWNER_COLORS.ink} />
+                <Text style={styles.smallToggleText}>
+                  {newPhotoBase64 ? "Photo Ready ✓" : "Upload Photo"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity
+              disabled={mutating}
+              onPress={async () => {
+                const ok = await mutate({
+                  action: "CREATE_MENU_ITEM",
+                  name: newName,
+                  price: Number(newPrice),
+                  category: newCategory,
+                  description: newDesc,
+                  isVegetarian: newVeg,
+                  ...(newPhotoBase64
+                    ? { imageBase64: newPhotoBase64, imageMimeType: newPhotoMime }
+                    : {}),
+                });
+                if (ok) {
+                  setNewName("");
+                  setNewPrice("");
+                  setNewDesc("");
+                  setNewPhotoBase64(null);
+                  setShowAddDish(false);
+                }
+              }}
+              style={styles.modalSaveBtn}
+            >
+              <Text style={styles.modalSaveText}>Publish Live Dish</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -367,6 +535,59 @@ const styles = StyleSheet.create({
     width: "100%",
     alignSelf: "center",
     gap: 9,
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  addDishBtn: {
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: OWNER_COLORS.red,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
+  addDishBtnText: {
+    color: OWNER_COLORS.white,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  addOptionsRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  smallToggleBtn: {
+    flex: 1,
+    minHeight: 38,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    borderRadius: 10,
+    backgroundColor: OWNER_COLORS.white,
+    borderWidth: 1,
+    borderColor: OWNER_COLORS.border,
+  },
+  smallToggleText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: OWNER_COLORS.ink,
+  },
+  modalDeleteBtn: {
+    borderRadius: 12,
+    minHeight: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: OWNER_COLORS.dangerBg,
+  },
+  modalDeleteText: {
+    color: OWNER_COLORS.danger,
+    fontSize: 13,
+    fontWeight: "800",
   },
   searchBar: {
     flexDirection: "row",

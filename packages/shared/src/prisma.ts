@@ -76,6 +76,7 @@ export async function getFullDatabaseState(): Promise<KwalityDatabase> {
       notes: o.notes ?? undefined,
       pickedUpAt: o.pickedUpAt ? o.pickedUpAt.toISOString() : undefined,
       deliveredAt: o.deliveredAt ? o.deliveredAt.toISOString() : undefined,
+      deliveryPhotoUrl: o.deliveryPhotoUrl ?? undefined,
       createdAt: o.createdAt.toISOString(),
       updatedAt: o.updatedAt.toISOString(),
       items: o.items.map((it) => ({

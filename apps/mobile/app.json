@@ -2,6 +2,7 @@
   "expo": {
     "name": "Kwality Indian Cuisine",
     "slug": "kwality-indian-cuisine",
+    "scheme": "kwality",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

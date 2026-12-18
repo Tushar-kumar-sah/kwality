@@ -12,6 +12,8 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
+import MapView, { Marker, Polyline } from "react-native-maps";
 import { useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { DriverHeader } from "../components/DriverHeader";
@@ -76,8 +78,15 @@ function callNumber(phone: string) {
 }
 
 export function ActiveDeliveryScreen() {
-  const { state, driver, syncing, mutating, refreshState, mutate } =
-    useDriverApp();
+  const {
+    state,
+    driver,
+    driverCoords,
+    syncing,
+    mutating,
+    refreshState,
+    mutate,
+  } = useDriverApp();
   const navigation =
     useNavigation<BottomTabNavigationProp<DriverTabParamList>>();
 
@@ -97,14 +106,47 @@ export function ActiveDeliveryScreen() {
     return { next: "DELIVERED", label: "Complete Delivery" };
   };
 
+  const completeWithPhoto = async (ord: DriverScopedOrder) => {
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (perm.status !== "granted") {
+        Alert.alert(
+          "Camera Permission Needed",
+          "Enable camera access to capture drop-off proof, or complete without photo."
+        );
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ["images"],
+        quality: 0.45,
+        base64: true,
+      });
+      if (result.canceled || !result.assets?.[0]?.base64) return;
+      const asset = result.assets[0];
+      await mutate({
+        action: "ADVANCE_DELIVERY",
+        orderId: ord.id,
+        status: "DELIVERED",
+        deliveryPhotoBase64: asset.base64,
+        deliveryPhotoMimeType: asset.mimeType || "image/jpeg",
+      });
+    } catch {
+      Alert.alert("Camera Error", "Could not open camera on this device.");
+    }
+  };
+
   const handleAdvance = (ord: DriverScopedOrder) => {
-    const { next, label } = getNextTransition(ord.status);
+    const { next } = getNextTransition(ord.status);
     if (next === "DELIVERED") {
       Alert.alert(
-        "Complete Delivery?",
+        "Complete Delivery",
         `Confirm order #${ord.orderNumber} was handed off to ${ord.customerName}.`,
         [
           { text: "Cancel", style: "cancel" },
+          {
+            text: "Take Drop-off Photo",
+            onPress: () => void completeWithPhoto(ord),
+          },
           {
             text: "Mark Delivered",
             onPress: () =>
@@ -239,6 +281,70 @@ export function ActiveDeliveryScreen() {
                     })}
                   </View>
                 </View>
+
+                {/* Embedded Live Pickup → Drop-off Map */}
+                {Platform.OS !== "web" && branch ? (
+                  <View style={styles.mapCard}>
+                    <MapView
+                      style={styles.mapView}
+                      initialRegion={{
+                        latitude:
+                          ord.deliveryLat !== undefined
+                            ? (branch.lat + ord.deliveryLat) / 2
+                            : branch.lat,
+                        longitude:
+                          ord.deliveryLng !== undefined
+                            ? (branch.lng + ord.deliveryLng) / 2
+                            : branch.lng,
+                        latitudeDelta: 0.08,
+                        longitudeDelta: 0.08,
+                      }}
+                    >
+                      <Marker
+                        coordinate={{ latitude: branch.lat, longitude: branch.lng }}
+                        title={`Pickup: ${branch.shortName}`}
+                        description={branch.address}
+                        pinColor="#A81820"
+                      />
+                      {typeof ord.deliveryLat === "number" &&
+                      typeof ord.deliveryLng === "number" ? (
+                        <Marker
+                          coordinate={{
+                            latitude: ord.deliveryLat,
+                            longitude: ord.deliveryLng,
+                          }}
+                          title={`Drop-off: ${ord.customerName}`}
+                          description={dropoffAddress}
+                          pinColor="#15803D"
+                        />
+                      ) : null}
+                      {driverCoords ? (
+                        <Marker
+                          coordinate={{
+                            latitude: driverCoords.lat,
+                            longitude: driverCoords.lng,
+                          }}
+                          title="Your Live Location"
+                          pinColor="#2563EB"
+                        />
+                      ) : null}
+                      {typeof ord.deliveryLat === "number" &&
+                      typeof ord.deliveryLng === "number" ? (
+                        <Polyline
+                          coordinates={[
+                            ...(driverCoords
+                              ? [{ latitude: driverCoords.lat, longitude: driverCoords.lng }]
+                              : []),
+                            { latitude: branch.lat, longitude: branch.lng },
+                            { latitude: ord.deliveryLat, longitude: ord.deliveryLng },
+                          ]}
+                          strokeColor="#A81820"
+                          strokeWidth={3}
+                        />
+                      ) : null}
+                    </MapView>
+                  </View>
+                ) : null}
 
                 {/* Pickup Branch Card */}
                 <View style={styles.locationCard}>
@@ -538,6 +644,17 @@ const styles = StyleSheet.create({
   },
   stepLabelDone: {
     color: DRIVER_COLORS.champagne,
+  },
+  mapCard: {
+    borderRadius: 18,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: DRIVER_COLORS.border,
+    height: 190,
+    backgroundColor: DRIVER_COLORS.cream,
+  },
+  mapView: {
+    flex: 1,
   },
   locationCard: {
     backgroundColor: DRIVER_COLORS.white,

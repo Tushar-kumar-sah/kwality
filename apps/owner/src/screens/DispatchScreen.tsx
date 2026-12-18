@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   Modal,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -10,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import MapView, { Marker } from "react-native-maps";
 import type { BranchId, Order } from "@kwality/shared";
 import { OwnerHeader } from "../components/OwnerHeader";
 import { useOwnerApp } from "../context/OwnerAppContext";
@@ -100,6 +102,67 @@ export function DispatchScreen() {
               </Text>
             </View>
           </View>
+
+          {/* Live Bakersfield Fleet Map */}
+          {Platform.OS !== "web" ? (
+            <View style={styles.fleetMapCard}>
+              <MapView
+                style={styles.fleetMapView}
+                initialRegion={{
+                  latitude: 35.335,
+                  longitude: -119.055,
+                  latitudeDelta: 0.14,
+                  longitudeDelta: 0.14,
+                }}
+              >
+                {(db?.branches ?? []).map((b) => (
+                  <Marker
+                    key={`br-${b.id}`}
+                    coordinate={{ latitude: b.lat, longitude: b.lng }}
+                    title={b.shortName}
+                    description={b.address}
+                    pinColor="#A81820"
+                  />
+                ))}
+                {drivers
+                  .filter(
+                    (d) =>
+                      typeof d.currentLat === "number" &&
+                      typeof d.currentLng === "number"
+                  )
+                  .map((d) => (
+                    <Marker
+                      key={`drv-${d.id}`}
+                      coordinate={{
+                        latitude: d.currentLat!,
+                        longitude: d.currentLng!,
+                      }}
+                      title={`${d.name} (${d.status})`}
+                      description={d.vehicle}
+                      pinColor={d.status === "AVAILABLE" ? "#15803D" : "#D97706"}
+                    />
+                  ))}
+                {activeDeliveries
+                  .filter(
+                    (o) =>
+                      typeof o.deliveryLat === "number" &&
+                      typeof o.deliveryLng === "number"
+                  )
+                  .map((o) => (
+                    <Marker
+                      key={`ord-${o.id}`}
+                      coordinate={{
+                        latitude: o.deliveryLat!,
+                        longitude: o.deliveryLng!,
+                      }}
+                      title={`#${o.orderNumber} Drop-off`}
+                      description={o.deliveryAddress || o.customerName}
+                      pinColor="#2563EB"
+                    />
+                  ))}
+              </MapView>
+            </View>
+          ) : null}
 
           {/* Delivery Queue */}
           <View style={styles.sectionCard}>
@@ -539,6 +602,17 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: OWNER_COLORS.ink,
     marginTop: 4,
+  },
+  fleetMapCard: {
+    borderRadius: 18,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: OWNER_COLORS.border,
+    height: 195,
+    backgroundColor: OWNER_COLORS.cream,
+  },
+  fleetMapView: {
+    flex: 1,
   },
   sectionCard: {
     backgroundColor: OWNER_COLORS.white,

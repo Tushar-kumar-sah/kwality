@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   LayoutDashboard,
@@ -19,10 +19,12 @@ import {
   LogOut,
   Lock,
 } from "lucide-react";
-import type {
-  KwalityDatabase,
-  BranchId,
-  OrderStatus,
+import {
+  KWALITY_TOPICS,
+  subscribeKwalityRealtime,
+  type KwalityDatabase,
+  type BranchId,
+  type OrderStatus,
 } from "@kwality/shared";
 import { KwalityLogo } from "@/components/KwalityLogo";
 import { AdminModules } from "@/components/admin/AdminModules";
@@ -68,13 +70,16 @@ export function AdminDashboardClient({
   const [branchFilter, setBranchFilter] = useState<BranchId | "ALL">("ALL");
   const [loading, setLoading] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [liveStatus, setLiveStatus] = useState<
+    "connecting" | "connected" | "disconnected"
+  >("connecting");
 
-  const handleUnauthorized = () => {
+  const handleUnauthorized = useCallback(() => {
     router.replace("/admin/login");
     router.refresh();
-  };
+  }, [router]);
 
-  const fetchState = async () => {
+  const fetchState = useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetch("/api/admin/state", { cache: "no-store" });
@@ -89,7 +94,42 @@ export function AdminDashboardClient({
     } finally {
       setLoading(false);
     }
-  };
+  }, [handleUnauthorized]);
+
+  // Live Supabase Realtime WebSocket subscription for instant order/driver/catering updates
+  useEffect(() => {
+    const handle = subscribeKwalityRealtime({
+      supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+      publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+      topics: [KWALITY_TOPICS.owner],
+      onStatusChange: setLiveStatus,
+      onEvent: (_topic, payload) => {
+        if (
+          payload.type === "DRIVER_LOCATION" &&
+          payload.driverId &&
+          typeof payload.lat === "number" &&
+          typeof payload.lng === "number"
+        ) {
+          setDb((prev) => ({
+            ...prev,
+            drivers: prev.drivers.map((d) =>
+              d.id === payload.driverId
+                ? {
+                    ...d,
+                    currentLat: payload.lat,
+                    currentLng: payload.lng,
+                    lastLocationAt: new Date(payload.ts).toISOString(),
+                  }
+                : d
+            ),
+          }));
+          return;
+        }
+        void fetchState();
+      },
+    });
+    return () => handle.close();
+  }, [fetchState]);
 
   const mutate = async (payload: Record<string, unknown>) => {
     const res = await fetch("/api/admin/mutate", {
@@ -168,6 +208,22 @@ export function AdminDashboardClient({
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800">
                 <Lock className="w-3 h-3" />
                 Protected
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                  liveStatus === "connected"
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                    : "bg-amber-50 border-amber-200 text-amber-700"
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    liveStatus === "connected"
+                      ? "bg-emerald-500"
+                      : "bg-amber-500"
+                  }`}
+                />
+                {liveStatus === "connected" ? "Live WS" : "Syncing"}
               </span>
             </div>
             <p className="text-xs text-[#6C5B57]">

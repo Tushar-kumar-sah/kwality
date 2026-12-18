@@ -16,6 +16,7 @@ interface DbOrderWithItems {
   total: number;
   pickedUpAt?: Date | string | null;
   deliveredAt?: Date | string | null;
+  deliveryPhotoUrl?: string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
   items: Array<{
@@ -86,6 +87,9 @@ export function sanitizePublicOrder(
         ? order.deliveredAt.toISOString()
         : order.deliveredAt
       : undefined,
+    ...(order.deliveryPhotoUrl && ["DELIVERED", "COMPLETED"].includes(order.status)
+      ? { deliveryPhotoUrl: order.deliveryPhotoUrl }
+      : {}),
     ...(extra?.driverFirstName ? { driverFirstName: extra.driverFirstName } : {}),
     ...(extra?.driverLocation ? { driverLocation: extra.driverLocation } : {}),
     ...(extra?.pickupLocation ? { pickupLocation: extra.pickupLocation } : {}),

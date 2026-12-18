@@ -1,6 +1,8 @@
 import { prisma } from "@kwality/shared/prisma";
 import type { ItemVariation, ItemAddon } from "@kwality/shared";
+import { geocodeAddress, haversineMiles } from "./geo";
 import { notifyOwners } from "./pushNotifications";
+import { broadcastOrderUpdate } from "./realtimeBroadcast";
 
 export interface CheckoutPayloadItem {
   menuItemId: string;
@@ -136,6 +138,56 @@ export async function createValidatedOrder(
   }
 
   const isDelivery = body.orderType === "DELIVERY";
+  let deliveryLat =
+    isDelivery &&
+    typeof body.deliveryLat === "number" &&
+    Number.isFinite(body.deliveryLat)
+      ? body.deliveryLat
+      : null;
+  let deliveryLng =
+    isDelivery &&
+    typeof body.deliveryLng === "number" &&
+    Number.isFinite(body.deliveryLng)
+      ? body.deliveryLng
+      : null;
+  let formattedDeliveryAddress = isDelivery
+    ? (body.deliveryAddress || "").trim()
+    : null;
+
+  if (isDelivery && formattedDeliveryAddress) {
+    if (deliveryLat === null || deliveryLng === null) {
+      const geo = await geocodeAddress(formattedDeliveryAddress);
+      if (geo) {
+        deliveryLat = geo.lat;
+        deliveryLng = geo.lng;
+        formattedDeliveryAddress = geo.formattedAddress;
+      }
+    }
+    if (deliveryLat !== null && deliveryLng !== null) {
+      const distance = haversineMiles(
+        deliveryLat,
+        deliveryLng,
+        branch.lat,
+        branch.lng
+      );
+      if (distance > branch.deliveryRadiusMiles) {
+        const allBranches = await prisma.branch.findMany();
+        const closer = allBranches
+          .map((b) => ({
+            branch: b,
+            dist: haversineMiles(deliveryLat!, deliveryLng!, b.lat, b.lng),
+          }))
+          .find((entry) => entry.branch.id !== branch.id && entry.dist <= entry.branch.deliveryRadiusMiles);
+        return {
+          error: closer
+            ? `Address is ${distance.toFixed(1)} mi from ${branch.shortName} (max ${branch.deliveryRadiusMiles} mi). Switch to ${closer.branch.shortName} (${closer.dist.toFixed(1)} mi away) or choose Pickup.`
+            : `Address is ${distance.toFixed(1)} mi from ${branch.shortName}, outside our ${branch.deliveryRadiusMiles}-mile delivery radius. Please choose Pickup.`,
+          status: 409 as const,
+        };
+      }
+    }
+  }
+
   const deliveryFeeCents = isDelivery ? Math.round(branch.deliveryFee * 100) : 0;
   const taxableCents = Math.max(0, subtotalCents - discountCents);
   const taxCents = Math.round(taxableCents * 0.0825);
@@ -153,15 +205,9 @@ export async function createValidatedOrder(
       customerPhone: body.customerPhone || "(661) 555-0100",
       customerEmail: body.customerEmail || "guest@example.com",
       orderType: isDelivery ? "DELIVERY" : "PICKUP",
-      deliveryAddress: isDelivery ? body.deliveryAddress : null,
-      deliveryLat:
-        isDelivery && typeof body.deliveryLat === "number" && Number.isFinite(body.deliveryLat)
-          ? body.deliveryLat
-          : null,
-      deliveryLng:
-        isDelivery && typeof body.deliveryLng === "number" && Number.isFinite(body.deliveryLng)
-          ? body.deliveryLng
-          : null,
+      deliveryAddress: isDelivery ? formattedDeliveryAddress : null,
+      deliveryLat,
+      deliveryLng,
       deliveryInstructions:
         isDelivery && typeof body.deliveryInstructions === "string"
           ? body.deliveryInstructions.trim() || null
@@ -191,6 +237,14 @@ export async function createValidatedOrder(
       `${order.orderType} at ${branch.shortName} • $${order.total.toFixed(2)}`,
       { type: "ORDER_PAID", orderNumber: order.orderNumber }
     );
+    await broadcastOrderUpdate({
+      type: "ORDER_PAID",
+      orderNumber: order.orderNumber,
+      orderId: order.id,
+      status: order.status,
+      branchId: branch.id,
+      includeDriversQueue: order.orderType === "DELIVERY",
+    });
   }
 
   return {

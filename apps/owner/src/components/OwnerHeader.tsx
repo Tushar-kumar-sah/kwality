@@ -29,6 +29,7 @@ export function OwnerHeader({ title }: { title: string }) {
     setBranchFilter,
     syncing,
     mutating,
+    realtimeStatus,
     refreshState,
     lastSyncedAt,
     lastError,
@@ -75,8 +76,18 @@ export function OwnerHeader({ title }: { title: string }) {
                   {title}
                 </Text>
                 <View style={styles.liveBadge}>
-                  <View style={styles.liveDot} />
-                  <Text style={styles.liveText}>OWNER</Text>
+                  <View
+                    style={[
+                      styles.liveDot,
+                      {
+                        backgroundColor:
+                          realtimeStatus === "connected" ? "#4ADE80" : "#F59E0B",
+                      },
+                    ]}
+                  />
+                  <Text style={styles.liveText}>
+                    {realtimeStatus === "connected" ? "LIVE WS" : "OWNER"}
+                  </Text>
                 </View>
               </View>
               <Text style={styles.subtitle} numberOfLines={1}>

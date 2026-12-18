@@ -18,6 +18,7 @@ export function DriverHeader({ title }: { title: string }) {
     driver,
     syncing,
     mutating,
+    realtimeStatus,
     refreshState,
     mutate,
     lastSyncedAt,
@@ -65,7 +66,11 @@ export function DriverHeader({ title }: { title: string }) {
               <Text style={styles.title}>{title}</Text>
               <Text style={styles.sub}>
                 {driver?.name || "Driver"}
-                {lastSyncedAt ? ` • ${lastSyncedAt}` : ""}
+                {realtimeStatus === "connected"
+                  ? " • Live"
+                  : lastSyncedAt
+                  ? ` • ${lastSyncedAt}`
+                  : ""}
               </Text>
             </View>
           </View>

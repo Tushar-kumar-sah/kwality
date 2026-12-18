@@ -113,6 +113,7 @@ export interface Order {
   driverName?: string;
   pickedUpAt?: string;
   deliveredAt?: string;
+  deliveryPhotoUrl?: string;
   createdAt: string;
   updatedAt: string;
   notes?: string;

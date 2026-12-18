@@ -1,7 +1,7 @@
 import React from "react";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { NavigationContainer } from "@react-navigation/native";
+import { NavigationContainer, type LinkingOptions } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
@@ -81,11 +81,26 @@ function MainTabs() {
   );
 }
 
+const linking: LinkingOptions<RootStackParamList> = {
+  prefixes: ["kwality://", "https://www.kwalitybakersfield.com"],
+  config: {
+    screens: {
+      Tabs: {
+        screens: {
+          Order: "order",
+          Menu: "menu",
+          Locations: "locations",
+        },
+      },
+    },
+  },
+};
+
 export default function App() {
   return (
     <SafeAreaProvider>
       <MobileAppProvider>
-        <NavigationContainer>
+        <NavigationContainer linking={linking}>
           <StatusBar style="dark" />
           <Stack.Navigator screenOptions={{ headerShown: false }}>
             <Stack.Screen name="Tabs" component={MainTabs} />

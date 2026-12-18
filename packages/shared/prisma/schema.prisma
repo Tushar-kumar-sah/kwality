@@ -75,6 +75,7 @@ model Order {
   notes           String?
   pickedUpAt      DateTime?
   deliveredAt     DateTime?
+  deliveryPhotoUrl String?
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 }

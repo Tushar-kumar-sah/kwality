@@ -5,6 +5,11 @@ import {
   requireDriverRequest,
   verifySameOrigin,
 } from "@/lib/driverServerAuth";
+import {
+  broadcastKwalityEvents,
+  KWALITY_TOPICS,
+  kwalityOrderTopic,
+} from "@/lib/realtimeBroadcast";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +58,44 @@ export async function POST(req: NextRequest) {
     SET "currentLat" = ${lat}, "currentLng" = ${lng}, "lastLocationAt" = NOW()
     WHERE "id" = ${auth.driver.id}
   `;
+
+  const events: Parameters<typeof broadcastKwalityEvents>[0] = [
+    {
+      topic: KWALITY_TOPICS.owner,
+      payload: {
+        type: "DRIVER_LOCATION",
+        driverId: auth.driver.id,
+        lat,
+        lng,
+      },
+    },
+  ];
+
+  if (auth.driver.activeOrderId) {
+    const activeOrder = await prisma.order.findUnique({
+      where: { id: auth.driver.activeOrderId },
+      select: { orderNumber: true, status: true },
+    });
+    if (
+      activeOrder &&
+      ["DRIVER_ASSIGNED", "PICKED_UP", "OUT_FOR_DELIVERY"].includes(
+        activeOrder.status
+      )
+    ) {
+      events.push({
+        topic: kwalityOrderTopic(activeOrder.orderNumber),
+        payload: {
+          type: "DRIVER_LOCATION",
+          orderNumber: activeOrder.orderNumber,
+          driverFirstName: auth.driver.name.split(" ")[0],
+          lat,
+          lng,
+        },
+      });
+    }
+  }
+
+  await broadcastKwalityEvents(events);
 
   return NextResponse.json({ ok: true, lat, lng });
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState, useEffect } from "react";
+import React, { Suspense, useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -12,7 +12,13 @@ import {
   Search,
   Clock,
 } from "lucide-react";
-import { INITIAL_DB, type Order, type BranchId } from "@kwality/shared";
+import {
+  INITIAL_DB,
+  kwalityOrderTopic,
+  subscribeKwalityRealtime,
+  type Order,
+  type BranchId,
+} from "@kwality/shared";
 import { useCart } from "@/context/CartContext";
 
 const TRACKING_STEPS = [
@@ -60,6 +66,23 @@ function OrderContent() {
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
+  const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
+  const [addressSuggestions, setAddressSuggestions] = useState<
+    Array<{ placeId: string; text: string }>
+  >([]);
+  const [branchDistances, setBranchDistances] = useState<
+    Array<{
+      branchId: BranchId;
+      shortName: string;
+      distanceMiles: number;
+      deliveryRadiusMiles: number;
+      withinRadius: boolean;
+      isOrderingPaused: boolean;
+    }>
+  >([]);
+  const [recommendedBranchId, setRecommendedBranchId] = useState<BranchId | null>(null);
+  const [geocodingAddr, setGeocodingAddr] = useState(false);
   const [scheduledTime, setScheduledTime] = useState("ASAP (30–40 mins)");
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
@@ -71,8 +94,23 @@ function OrderContent() {
 
   // Order Tracking lookup
   const [trackQuery, setTrackQuery] = useState("KW1084");
-  const [trackedOrder, setTrackedOrder] = useState<Order | null>(null);
+  const [trackedOrder, setTrackedOrder] = useState<
+    | (Order & {
+        driverFirstName?: string;
+        driverLocation?: { lat: number; lng: number; lastLocationAt?: string };
+        pickupLocation?: {
+          name: string;
+          address: string;
+          cityStateZip: string;
+          lat: number;
+          lng: number;
+          phone: string;
+        };
+      })
+    | null
+  >(null);
   const [trackError, setTrackError] = useState<string | null>(null);
+  const [liveConnected, setLiveConnected] = useState(false);
 
   const discount =
     appliedCoupon === "KWALITY10" && subtotal >= 25
@@ -163,6 +201,10 @@ function OrderContent() {
           customerPhone,
           customerEmail,
           deliveryAddress,
+          ...(deliveryLat !== null && deliveryLng !== null
+            ? { deliveryLat, deliveryLng }
+            : {}),
+          deliveryInstructions: notes,
           scheduledTime,
           couponCode: appliedCoupon,
           notes,
@@ -191,29 +233,141 @@ function OrderContent() {
     }
   };
 
-  const handleTrackLookup = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    setTrackError(null);
+  const handleSelectSuggestion = async (suggestion: {
+    placeId: string;
+    text: string;
+  }) => {
+    setDeliveryAddress(suggestion.text);
+    setAddressSuggestions([]);
+    setGeocodingAddr(true);
+    setError(null);
     try {
       const res = await fetch(
-        `/api/orders?orderNumber=${encodeURIComponent(trackQuery.trim())}`
+        `/api/maps/geocode?placeId=${encodeURIComponent(suggestion.placeId)}`
       );
-      const data = await res.json();
-      if (!res.ok) {
-        setTrackedOrder(null);
-        setTrackError("Order not found. Check your order number (e.g. KW1084).");
-        return;
+      if (!res.ok) return;
+      const geo = await res.json();
+      if (typeof geo.lat === "number" && typeof geo.lng === "number") {
+        setDeliveryLat(geo.lat);
+        setDeliveryLng(geo.lng);
+        if (geo.formattedAddress) setDeliveryAddress(geo.formattedAddress);
       }
-      setTrackedOrder(data.order);
-    } catch {
-      setTrackError("Unable to fetch order status.");
+      if (Array.isArray(geo.branches)) {
+        setBranchDistances(geo.branches);
+      }
+      if (geo.recommendedBranchId) {
+        setRecommendedBranchId(geo.recommendedBranchId);
+      }
+    } finally {
+      setGeocodingAddr(false);
     }
   };
 
   useEffect(() => {
-    handleTrackLookup();
+    if (orderType !== "DELIVERY") return;
+    const clean = deliveryAddress.trim();
+    if (clean.length < 4 || (deliveryLat !== null && deliveryLng !== null)) {
+      setAddressSuggestions([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/maps/autocomplete?input=${encodeURIComponent(clean)}`
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        setAddressSuggestions(Array.isArray(data.suggestions) ? data.suggestions : []);
+      } catch {
+        setAddressSuggestions([]);
+      }
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [deliveryAddress, deliveryLat, deliveryLng, orderType]);
+
+  const handleTrackLookup = useCallback(
+    async (e?: React.FormEvent, quiet = false) => {
+      e?.preventDefault();
+      if (!quiet) setTrackError(null);
+      try {
+        const res = await fetch(
+          `/api/orders?orderNumber=${encodeURIComponent(trackQuery.trim())}`
+        );
+        const data = await res.json();
+        if (!res.ok) {
+          if (!quiet) {
+            setTrackedOrder(null);
+            setTrackError("Order not found. Check your order number (e.g. KW1084).");
+          }
+          return;
+        }
+        setTrackedOrder(data.order);
+      } catch {
+        if (!quiet) setTrackError("Unable to fetch order status.");
+      }
+    },
+    [trackQuery]
+  );
+
+  useEffect(() => {
+    void handleTrackLookup();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Real-time Supabase WebSocket subscription for instant status & live driver GPS
+  useEffect(() => {
+    const orderNum = trackedOrder?.orderNumber;
+    if (!orderNum) return;
+    if (
+      ["DELIVERED", "COMPLETED", "CANCELLED", "REFUNDED"].includes(
+        trackedOrder.status
+      )
+    ) {
+      setLiveConnected(false);
+      return;
+    }
+
+    const handle = subscribeKwalityRealtime({
+      supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+      publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+      topics: [kwalityOrderTopic(orderNum)],
+      onStatusChange: (s) => setLiveConnected(s === "connected"),
+      onEvent: (_topic, payload) => {
+        if (
+          payload.type === "DRIVER_LOCATION" &&
+          typeof payload.lat === "number" &&
+          typeof payload.lng === "number"
+        ) {
+          setTrackedOrder((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  ...(payload.driverFirstName
+                    ? { driverFirstName: payload.driverFirstName }
+                    : {}),
+                  driverLocation: {
+                    lat: payload.lat!,
+                    lng: payload.lng!,
+                    lastLocationAt: new Date(payload.ts).toISOString(),
+                  },
+                }
+              : prev
+          );
+          return;
+        }
+        void handleTrackLookup(undefined, true);
+      },
+    });
+
+    // Safety fallback poll every 45s in case WS is blocked by a proxy
+    const timer = setInterval(() => {
+      void handleTrackLookup(undefined, true);
+    }, 45000);
+    return () => {
+      handle.close();
+      clearInterval(timer);
+    };
+  }, [handleTrackLookup, trackedOrder?.orderNumber, trackedOrder?.status]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-14">
@@ -236,12 +390,18 @@ function OrderContent() {
             Stripe payment ({placedOrder.paymentIntentId}) verified. Sent to{" "}
             <strong>{branch.name}</strong>.
           </p>
-          <div className="mt-6 flex justify-center gap-3">
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
             <a
               href="#track"
               className="rounded-full bg-[#A81820] text-white px-6 py-2.5 text-sm font-semibold"
             >
               Track Live Status
+            </a>
+            <a
+              href={`kwality://order?order=${encodeURIComponent(placedOrder.orderNumber)}`}
+              className="rounded-full bg-[#3D070D] text-[#EAD196] px-6 py-2.5 text-sm font-semibold"
+            >
+              Open in Kwality App
             </a>
             <Link
               href="/menu"
@@ -367,13 +527,74 @@ function OrderContent() {
                 </select>
               </div>
               {orderType === "DELIVERY" && (
-                <input
-                  required
-                  value={deliveryAddress}
-                  onChange={(e) => setDeliveryAddress(e.target.value)}
-                  placeholder="Delivery Street Address, Bakersfield, CA *"
-                  className="w-full rounded-xl border border-[#E7DAC8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A81820]"
-                />
+                <div className="space-y-2 relative">
+                  <input
+                    required
+                    value={deliveryAddress}
+                    onChange={(e) => {
+                      setDeliveryAddress(e.target.value);
+                      setDeliveryLat(null);
+                      setDeliveryLng(null);
+                      setBranchDistances([]);
+                    }}
+                    placeholder="Delivery Street Address, Bakersfield, CA *"
+                    className="w-full rounded-xl border border-[#E7DAC8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A81820]"
+                  />
+                  {addressSuggestions.length > 0 && (
+                    <div className="rounded-xl border border-[#E7DAC8] bg-white shadow-lg overflow-hidden divide-y divide-[#F5EDE2]">
+                      {addressSuggestions.map((s) => (
+                        <button
+                          key={s.placeId}
+                          type="button"
+                          onClick={() => void handleSelectSuggestion(s)}
+                          className="w-full text-left px-3.5 py-2.5 text-xs hover:bg-[#FAF6F0] flex items-center gap-2 cursor-pointer"
+                        >
+                          <MapPin className="w-3.5 h-3.5 text-[#A81820] shrink-0" />
+                          <span className="truncate">{s.text}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {geocodingAddr && (
+                    <p className="text-[11px] text-[#6C5B57]">
+                      Verifying distance to Kwality branches...
+                    </p>
+                  )}
+                  {branchDistances.length > 0 && (
+                    <div className="rounded-xl bg-[#FAF6F0] border border-[#E7DAC8] p-3 text-xs space-y-1.5">
+                      <div className="flex flex-wrap gap-2">
+                        {branchDistances.map((bd) => (
+                          <span
+                            key={bd.branchId}
+                            className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                              bd.withinRadius
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : "bg-red-50 text-[#A81820] border border-red-200"
+                            }`}
+                          >
+                            {bd.shortName}: {bd.distanceMiles.toFixed(1)} mi
+                            {bd.withinRadius ? " ✓" : " (out of range)"}
+                          </span>
+                        ))}
+                      </div>
+                      {recommendedBranchId && recommendedBranchId !== branchId && (
+                        <button
+                          type="button"
+                          onClick={() => setBranchId(recommendedBranchId)}
+                          className="text-[#A81820] font-semibold underline cursor-pointer"
+                        >
+                          Switch to closer store (
+                          {
+                            branchDistances.find(
+                              (b) => b.branchId === recommendedBranchId
+                            )?.shortName
+                          }
+                          )
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
               <input
                 value={notes}
@@ -564,6 +785,12 @@ function OrderContent() {
                 </span>
               </div>
               <div className="flex items-center gap-2 text-xs font-semibold text-[#A81820]">
+                {liveConnected && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    LIVE
+                  </span>
+                )}
                 <Clock className="w-4 h-4" />
                 <span>Status: {trackedOrder.status.replaceAll("_", " ")}</span>
               </div>
@@ -589,6 +816,72 @@ function OrderContent() {
                 );
               })}
             </div>
+
+            {(trackedOrder.pickupLocation ||
+              trackedOrder.driverFirstName ||
+              trackedOrder.deliveryPhotoUrl) && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                <div className="rounded-2xl bg-[#FAF6F0] border border-[#E7DAC8] p-4 space-y-2 text-xs">
+                  {trackedOrder.pickupLocation && (
+                    <div>
+                      <div className="font-bold uppercase tracking-wider text-[#6C5B57]">
+                        Kitchen Pickup
+                      </div>
+                      <div className="font-semibold text-sm text-[#241918]">
+                        {trackedOrder.pickupLocation.name}
+                      </div>
+                      <div className="text-[#6C5B57]">
+                        {trackedOrder.pickupLocation.address},{" "}
+                        {trackedOrder.pickupLocation.cityStateZip}
+                      </div>
+                    </div>
+                  )}
+                  {trackedOrder.driverFirstName && (
+                    <div className="pt-2 border-t border-[#E7DAC8]">
+                      <div className="font-bold uppercase tracking-wider text-[#6C5B57]">
+                        Assigned Driver
+                      </div>
+                      <div className="font-semibold text-sm text-[#A81820]">
+                        {trackedOrder.driverFirstName} is handling your delivery
+                      </div>
+                      {trackedOrder.driverLocation && (
+                        <div className="text-[#6C5B57]">
+                          Live GPS: {trackedOrder.driverLocation.lat.toFixed(4)},{" "}
+                          {trackedOrder.driverLocation.lng.toFixed(4)}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {trackedOrder.deliveryPhotoUrl && (
+                    <div className="pt-2 border-t border-[#E7DAC8] space-y-1.5">
+                      <div className="font-bold uppercase tracking-wider text-emerald-700">
+                        Proof of Delivery
+                      </div>
+                      <img
+                        src={trackedOrder.deliveryPhotoUrl}
+                        alt="Proof of delivery"
+                        className="w-full h-40 object-cover rounded-xl border border-[#E7DAC8]"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {(trackedOrder.driverLocation || trackedOrder.pickupLocation) && (
+                  <div className="rounded-2xl overflow-hidden border border-[#E7DAC8] h-52 bg-[#FAF6F0]">
+                    <iframe
+                      title="Kwality Live Order Map"
+                      className="w-full h-full border-0"
+                      loading="lazy"
+                      src={`https://maps.google.com/maps?q=${
+                        trackedOrder.driverLocation
+                          ? `${trackedOrder.driverLocation.lat},${trackedOrder.driverLocation.lng}`
+                          : `${trackedOrder.pickupLocation!.lat},${trackedOrder.pickupLocation!.lng}`
+                      }&z=14&output=embed`}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </section>

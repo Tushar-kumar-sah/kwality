@@ -4,6 +4,13 @@ import { prisma, getFullDatabaseState } from "@kwality/shared/prisma";
 import { requireAdminRequest, verifySameOrigin } from "@/lib/adminServerAuth";
 import { notifyCustomerOrder, notifyDriver } from "@/lib/pushNotifications";
 import { getStripeClient } from "@/lib/stripe";
+import { uploadBase64ImageToSupabase } from "@/lib/supabaseStorage";
+import {
+  broadcastKwalityEvents,
+  broadcastOrderUpdate,
+  KWALITY_TOPICS,
+  kwalityDriverTopic,
+} from "@/lib/realtimeBroadcast";
 
 export const dynamic = "force-dynamic";
 
@@ -128,6 +135,15 @@ export async function POST(req: NextRequest) {
           }
         );
       }
+      await broadcastOrderUpdate({
+        type: "ORDER_UPDATED",
+        orderNumber: updatedOrder.orderNumber,
+        orderId: updatedOrder.id,
+        status: nextStatus,
+        branchId: updatedOrder.branchId,
+        driverId: updatedOrder.driverId ?? undefined,
+        includeDriversQueue: updatedOrder.orderType === "DELIVERY",
+      });
       break;
     }
 
@@ -193,6 +209,24 @@ export async function POST(req: NextRequest) {
         } → ${order.deliveryAddress || "Bakersfield"}`,
         { type: "ASSIGN_DRIVER", orderId: order.id, orderNumber: order.orderNumber }
       );
+      await broadcastOrderUpdate({
+        type: "DRIVER_ASSIGNED",
+        orderNumber: order.orderNumber,
+        orderId: order.id,
+        status: nextStatus,
+        branchId: order.branchId,
+        driverId: driver.id,
+        driverFirstName: driver.name.split(" ")[0],
+        includeDriversQueue: true,
+      });
+      if (order.driverId && order.driverId !== driver.id) {
+        await broadcastKwalityEvents([
+          {
+            topic: kwalityDriverTopic(order.driverId),
+            payload: { type: "DRIVER_STATUS", driverId: order.driverId, status: "AVAILABLE" },
+          },
+        ]);
+      }
       break;
     }
 
@@ -208,6 +242,10 @@ export async function POST(req: NextRequest) {
           where: { id: branch.id },
           data: { isOrderingPaused: !branch.isOrderingPaused },
         });
+        await broadcastKwalityEvents([
+          { topic: KWALITY_TOPICS.catalog, payload: { type: "BRANCH_UPDATED", branchId: branch.id } },
+          { topic: KWALITY_TOPICS.owner, payload: { type: "BRANCH_UPDATED", branchId: branch.id } },
+        ]);
       }
       break;
     }
@@ -235,6 +273,10 @@ export async function POST(req: NextRequest) {
           where: { id: item.id },
           data: { availableBranches: nextBranches },
         });
+        await broadcastKwalityEvents([
+          { topic: KWALITY_TOPICS.catalog, payload: { type: "CATALOG_UPDATED", branchId } },
+          { topic: KWALITY_TOPICS.owner, payload: { type: "CATALOG_UPDATED", branchId } },
+        ]);
       }
       break;
     }
@@ -243,8 +285,20 @@ export async function POST(req: NextRequest) {
       if (typeof body.itemId !== "string") {
         return NextResponse.json({ error: "Invalid itemId." }, { status: 400 });
       }
-      const data: { price?: number; description?: string; popular?: boolean } =
-        {};
+      const data: {
+        name?: string;
+        price?: number;
+        description?: string;
+        popular?: boolean;
+        category?: string;
+        image?: string;
+      } = {};
+      if (typeof body.name === "string" && body.name.trim()) {
+        data.name = body.name.trim();
+      }
+      if (typeof body.category === "string" && body.category.trim()) {
+        data.category = body.category.trim();
+      }
       if (body.price !== undefined) {
         const price = Number(body.price);
         if (!Number.isFinite(price) || price <= 0 || price > 500) {
@@ -258,6 +312,17 @@ export async function POST(req: NextRequest) {
       if (typeof body.popular === "boolean") {
         data.popular = body.popular;
       }
+      if (typeof body.imageBase64 === "string" && body.imageBase64.trim()) {
+        const uploaded = await uploadBase64ImageToSupabase(
+          "menu",
+          body.itemId,
+          body.imageBase64,
+          typeof body.imageMimeType === "string" ? body.imageMimeType : "image/jpeg"
+        );
+        if (uploaded) data.image = uploaded;
+      } else if (typeof body.image === "string" && body.image.trim()) {
+        data.image = body.image.trim();
+      }
       if (Object.keys(data).length === 0) {
         return NextResponse.json({ error: "No fields to update." }, { status: 400 });
       }
@@ -265,6 +330,90 @@ export async function POST(req: NextRequest) {
         where: { id: body.itemId },
         data,
       });
+      await broadcastKwalityEvents([
+        { topic: KWALITY_TOPICS.catalog, payload: { type: "CATALOG_UPDATED" } },
+        { topic: KWALITY_TOPICS.owner, payload: { type: "CATALOG_UPDATED" } },
+      ]);
+      break;
+    }
+
+    case "CREATE_MENU_ITEM": {
+      const name = typeof body.name === "string" ? body.name.trim() : "";
+      const description =
+        typeof body.description === "string" ? body.description.trim() : "";
+      const category =
+        typeof body.category === "string" ? body.category.trim() : "North Indian Station";
+      const section =
+        body.section === "ice-cream" ? "ice-cream" : "indian";
+      const price = Number(body.price);
+      const isVegetarian = body.isVegetarian !== false;
+      const supportsSpiceLevel = Boolean(body.supportsSpiceLevel);
+
+      if (!name || !Number.isFinite(price) || price <= 0 || price > 500) {
+        return NextResponse.json(
+          { error: "Valid dish name and price ($0.01–$500) are required." },
+          { status: 400 }
+        );
+      }
+
+      const slugBase = name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 36);
+      const id = `${slugBase || "dish"}-${Date.now().toString().slice(-4)}`;
+
+      let imageUrl =
+        typeof body.image === "string" && body.image.trim()
+          ? body.image.trim()
+          : section === "ice-cream"
+          ? "/images/ice-cream-showcase.jpg"
+          : "/images/curry-naan.jpg";
+
+      if (typeof body.imageBase64 === "string" && body.imageBase64.trim()) {
+        const uploaded = await uploadBase64ImageToSupabase(
+          "menu",
+          id,
+          body.imageBase64,
+          typeof body.imageMimeType === "string" ? body.imageMimeType : "image/jpeg"
+        );
+        if (uploaded) imageUrl = uploaded;
+      }
+
+      await prisma.menuItem.create({
+        data: {
+          id,
+          name,
+          description: description || "Freshly prepared at Kwality Indian Cuisine.",
+          price: Number(price.toFixed(2)),
+          category,
+          section,
+          isVegetarian,
+          supportsSpiceLevel,
+          popular: Boolean(body.popular),
+          special: Boolean(body.special),
+          image: imageUrl,
+          availableBranches: ["california-ave", "panama-ln"],
+        },
+      });
+      await broadcastKwalityEvents([
+        { topic: KWALITY_TOPICS.catalog, payload: { type: "CATALOG_UPDATED" } },
+        { topic: KWALITY_TOPICS.owner, payload: { type: "CATALOG_UPDATED" } },
+      ]);
+      break;
+    }
+
+    case "DELETE_MENU_ITEM": {
+      if (typeof body.itemId !== "string" || !body.itemId.trim()) {
+        return NextResponse.json({ error: "Invalid itemId." }, { status: 400 });
+      }
+      await prisma.menuItem.delete({
+        where: { id: body.itemId.trim() },
+      });
+      await broadcastKwalityEvents([
+        { topic: KWALITY_TOPICS.catalog, payload: { type: "CATALOG_UPDATED" } },
+        { topic: KWALITY_TOPICS.owner, payload: { type: "CATALOG_UPDATED" } },
+      ]);
       break;
     }
 
@@ -282,6 +431,9 @@ export async function POST(req: NextRequest) {
         where: { id: body.enquiryId },
         data: { status: String(body.status) },
       });
+      await broadcastKwalityEvents([
+        { topic: KWALITY_TOPICS.owner, payload: { type: "CATERING_UPDATED" } },
+      ]);
       break;
     }
 
@@ -297,6 +449,10 @@ export async function POST(req: NextRequest) {
           where: { id: cpn.id },
           data: { active: !cpn.active },
         });
+        await broadcastKwalityEvents([
+          { topic: KWALITY_TOPICS.catalog, payload: { type: "COUPON_UPDATED" } },
+          { topic: KWALITY_TOPICS.owner, payload: { type: "COUPON_UPDATED" } },
+        ]);
       }
       break;
     }
@@ -313,6 +469,10 @@ export async function POST(req: NextRequest) {
           where: { id: drv.id },
           data: { verified: !drv.verified },
         });
+        await broadcastKwalityEvents([
+          { topic: KWALITY_TOPICS.owner, payload: { type: "FLEET_UPDATED", driverId: drv.id } },
+          { topic: kwalityDriverTopic(drv.id), payload: { type: "FLEET_UPDATED", driverId: drv.id } },
+        ]);
       }
       break;
     }

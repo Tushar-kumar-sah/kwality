@@ -17,12 +17,17 @@ import {
   type RouteProp,
 } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
-import type { Order } from "@kwality/shared";
+import {
+  kwalityOrderTopic,
+  subscribeKwalityRealtime,
+  type Order,
+} from "@kwality/shared";
 import { resolveMedia } from "../assets/mediaMap";
 import { KwalityHeader } from "../components/KwalityHeader";
 import { useMobileApp } from "../context/MobileAppContext";
 import { KWALITY_COLORS } from "../theme/kwalityTheme";
 import type { MainTabParamList } from "../types/navigation";
+import { registerCustomerPushToken } from "../utils/registerPush";
 
 const TRACK_STAGES = [
   { key: "PAID", label: "Order Confirmed & Paid" },
@@ -75,6 +80,22 @@ export function OrderScreen() {
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
+  const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
+  const [addrSuggestions, setAddrSuggestions] = useState<
+    Array<{ placeId: string; text: string }>
+  >([]);
+  const [branchDistances, setBranchDistances] = useState<
+    Array<{
+      branchId: "california-ave" | "panama-ln";
+      shortName: string;
+      distanceMiles: number;
+      withinRadius: boolean;
+    }>
+  >([]);
+  const [recommendedBranchId, setRecommendedBranchId] = useState<
+    "california-ave" | "panama-ln" | null
+  >(null);
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
@@ -189,7 +210,50 @@ export function OrderScreen() {
     [apiBaseUrl, localOrders]
   );
 
-  // Auto-poll live order tracking every 10s while in TRACK view on an active order
+  useEffect(() => {
+    if (orderType !== "DELIVERY") return;
+    const clean = deliveryAddress.trim();
+    if (clean.length < 4 || (deliveryLat !== null && deliveryLng !== null)) {
+      setAddrSuggestions([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `${apiBaseUrl}/api/maps/autocomplete?input=${encodeURIComponent(clean)}`
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        setAddrSuggestions(Array.isArray(data.suggestions) ? data.suggestions : []);
+      } catch {
+        setAddrSuggestions([]);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [apiBaseUrl, deliveryAddress, deliveryLat, deliveryLng, orderType]);
+
+  const handleSelectSuggestion = async (s: { placeId: string; text: string }) => {
+    setDeliveryAddress(s.text);
+    setAddrSuggestions([]);
+    try {
+      const res = await fetch(
+        `${apiBaseUrl}/api/maps/geocode?placeId=${encodeURIComponent(s.placeId)}`
+      );
+      if (!res.ok) return;
+      const geo = await res.json();
+      if (typeof geo.lat === "number" && typeof geo.lng === "number") {
+        setDeliveryLat(geo.lat);
+        setDeliveryLng(geo.lng);
+        if (geo.formattedAddress) setDeliveryAddress(geo.formattedAddress);
+      }
+      if (Array.isArray(geo.branches)) setBranchDistances(geo.branches);
+      if (geo.recommendedBranchId) setRecommendedBranchId(geo.recommendedBranchId);
+    } catch {
+      // ignore geocode failure
+    }
+  };
+
+  // Live Supabase Realtime WebSocket subscription for instant status & driver GPS updates
   useEffect(() => {
     if (mode !== "TRACK" || !trackedOrder?.orderNumber) return;
     if (
@@ -199,10 +263,46 @@ export function OrderScreen() {
     ) {
       return;
     }
+
+    const handle = subscribeKwalityRealtime({
+      supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
+      publishableKey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+      topics: [kwalityOrderTopic(trackedOrder.orderNumber)],
+      onEvent: (_topic, payload) => {
+        if (
+          payload.type === "DRIVER_LOCATION" &&
+          typeof payload.lat === "number" &&
+          typeof payload.lng === "number"
+        ) {
+          setTrackedOrder((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  ...(payload.driverFirstName
+                    ? { driverFirstName: payload.driverFirstName }
+                    : {}),
+                  driverLocation: {
+                    lat: payload.lat!,
+                    lng: payload.lng!,
+                    lastLocationAt: new Date(payload.ts).toISOString(),
+                  },
+                }
+              : prev
+          );
+          return;
+        }
+        void fetchTrackedOrder(trackedOrder.orderNumber, true);
+      },
+    });
+
+    // Safety fallback poll every 45s in case WS drops
     const timer = setInterval(() => {
       void fetchTrackedOrder(trackedOrder.orderNumber, true);
-    }, 10000);
-    return () => clearInterval(timer);
+    }, 45000);
+    return () => {
+      handle.close();
+      clearInterval(timer);
+    };
   }, [fetchTrackedOrder, mode, trackedOrder?.orderNumber, trackedOrder?.status]);
 
   const handlePlaceOrder = async () => {
@@ -232,6 +332,9 @@ export function OrderScreen() {
       customerPhone: customerPhone.trim(),
       customerEmail: customerEmail.trim() || "guest@example.com",
       deliveryAddress: orderType === "DELIVERY" ? deliveryAddress.trim() : "",
+      ...(orderType === "DELIVERY" && deliveryLat !== null && deliveryLng !== null
+        ? { deliveryLat, deliveryLng }
+        : {}),
       scheduledTime: "ASAP (30–40 mins)",
       couponCode: matchedCoupon?.code,
       items: items.map((i) => ({
@@ -265,6 +368,7 @@ export function OrderScreen() {
       saveLocalOrder(data.order);
       setTrackedOrder(data.order);
       setTrackQuery(data.order.orderNumber);
+      void registerCustomerPushToken(apiBaseUrl, data.order.orderNumber);
       clearCart();
       setAppliedCode(null);
       setCouponInput("");
@@ -510,13 +614,55 @@ export function OrderScreen() {
                   style={styles.input}
                 />
                 {orderType === "DELIVERY" ? (
-                  <TextInput
-                    value={deliveryAddress}
-                    onChangeText={setDeliveryAddress}
-                    placeholder="Bakersfield Delivery Street Address *"
-                    placeholderTextColor={KWALITY_COLORS.muted}
-                    style={styles.input}
-                  />
+                  <View style={{ gap: 6 }}>
+                    <TextInput
+                      value={deliveryAddress}
+                      onChangeText={(val) => {
+                        setDeliveryAddress(val);
+                        setDeliveryLat(null);
+                        setDeliveryLng(null);
+                        setBranchDistances([]);
+                      }}
+                      placeholder="Bakersfield Delivery Street Address *"
+                      placeholderTextColor={KWALITY_COLORS.muted}
+                      style={styles.input}
+                    />
+                    {addrSuggestions.map((s) => (
+                      <TouchableOpacity
+                        key={s.placeId}
+                        onPress={() => void handleSelectSuggestion(s)}
+                        style={styles.suggestionRow}
+                      >
+                        <Ionicons name="location-outline" size={14} color={KWALITY_COLORS.red} />
+                        <Text style={styles.suggestionText} numberOfLines={1}>
+                          {s.text}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                    {branchDistances.length > 0 ? (
+                      <View style={styles.distanceWrap}>
+                        {branchDistances.map((bd) => (
+                          <Text
+                            key={bd.branchId}
+                            style={[
+                              styles.distanceBadge,
+                              { color: bd.withinRadius ? "#15803D" : KWALITY_COLORS.red },
+                            ]}
+                          >
+                            {bd.shortName}: {bd.distanceMiles.toFixed(1)} mi
+                            {bd.withinRadius ? " ✓" : " (far)"}
+                          </Text>
+                        ))}
+                        {recommendedBranchId && recommendedBranchId !== branchId ? (
+                          <TouchableOpacity onPress={() => setBranchId(recommendedBranchId)}>
+                            <Text style={styles.switchBranchLink}>
+                              Use closer store →
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </View>
                 ) : null}
                 {checkoutError ? (
                   <Text style={styles.errorText}>{checkoutError}</Text>
@@ -1107,5 +1253,38 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "900",
     color: KWALITY_COLORS.red,
+  },
+  suggestionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: KWALITY_COLORS.ivory,
+    borderWidth: 1,
+    borderColor: KWALITY_COLORS.border,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  suggestionText: {
+    flex: 1,
+    fontSize: 12,
+    color: KWALITY_COLORS.ink,
+  },
+  distanceWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 8,
+    paddingTop: 2,
+  },
+  distanceBadge: {
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  switchBranchLink: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: KWALITY_COLORS.red,
+    textDecorationLine: "underline",
   },
 });

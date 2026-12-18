@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@kwality/shared/prisma";
+import { notifyOwners } from "@/lib/pushNotifications";
+import { broadcastKwalityEvents, KWALITY_TOPICS } from "@/lib/realtimeBroadcast";
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
@@ -18,6 +20,20 @@ export async function POST(req: NextRequest) {
       status: "NEW",
     },
   });
+
+  await Promise.all([
+    notifyOwners(
+      `New Catering Lead (${enquiry.guestCount} guests)`,
+      `${enquiry.customerName} — ${enquiry.eventType}`,
+      { type: "CATERING_NEW", enquiryId: enquiry.id }
+    ),
+    broadcastKwalityEvents([
+      {
+        topic: KWALITY_TOPICS.owner,
+        payload: { type: "CATERING_NEW", branchId: enquiry.branchId },
+      },
+    ]),
+  ]);
 
   return NextResponse.json({ enquiry }, { status: 201 });
 }
