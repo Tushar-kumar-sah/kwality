@@ -36,6 +36,7 @@ function OrderContent() {
   const typeParam = searchParams.get("type");
   const sessionIdParam = searchParams.get("session_id");
   const canceledParam = searchParams.get("canceled");
+  const sourceParam = searchParams.get("source");
 
   const {
     branchId,
@@ -380,6 +381,20 @@ function OrderContent() {
         </h1>
       </div>
 
+      {canceledParam === "1" && sourceParam === "app" && (
+        <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm font-medium text-amber-900">
+            Payment canceled. Return to the Kwality app to keep your bag and try again.
+          </p>
+          <a
+            href="kwality://order?canceled=1"
+            className="rounded-full bg-[#3D070D] text-[#EAD196] px-5 py-2 text-xs font-semibold"
+          >
+            Return to Kwality App
+          </a>
+        </div>
+      )}
+
       {placedOrder ? (
         <div className="rounded-3xl bg-white border border-[#E7DAC8] p-8 text-center shadow-md max-w-2xl mx-auto">
           <CheckCircle2 className="w-14 h-14 text-emerald-600 mx-auto mb-3" />
@@ -398,7 +413,9 @@ function OrderContent() {
               Track Live Status
             </a>
             <a
-              href={`kwality://order?order=${encodeURIComponent(placedOrder.orderNumber)}`}
+              href={`kwality://order?order=${encodeURIComponent(placedOrder.orderNumber)}${
+                sessionIdParam ? `&session_id=${encodeURIComponent(sessionIdParam)}` : ""
+              }`}
               className="rounded-full bg-[#3D070D] text-[#EAD196] px-6 py-2.5 text-sm font-semibold"
             >
               Open in Kwality App

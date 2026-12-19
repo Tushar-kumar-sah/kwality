@@ -9,6 +9,16 @@ import { getStripeClient } from "@/lib/stripe";
 
 export const dynamic = "force-dynamic";
 
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as CheckoutPayload & {
@@ -20,7 +30,7 @@ export async function POST(req: NextRequest) {
     if ("error" in result) {
       return NextResponse.json(
         { error: result.error },
-        { status: result.status }
+        { status: result.status, headers: CORS_HEADERS }
       );
     }
 
@@ -134,7 +144,7 @@ export async function POST(req: NextRequest) {
         sessionId: session.id,
         order: updatedOrder,
       },
-      { status: 201 }
+      { status: 201, headers: CORS_HEADERS }
     );
   } catch (err) {
     console.error("Stripe checkout creation error:", err);
@@ -145,7 +155,7 @@ export async function POST(req: NextRequest) {
             ? err.message
             : "Could not initialize Stripe checkout session.",
       },
-      { status: 500 }
+      { status: 500, headers: CORS_HEADERS }
     );
   }
 }

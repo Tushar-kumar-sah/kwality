@@ -12,6 +12,23 @@ import { broadcastOrderUpdate } from "@/lib/realtimeBroadcast";
 
 export const dynamic = "force-dynamic";
 
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
+function jsonWithCors(body: unknown, init?: ResponseInit) {
+  return NextResponse.json(body, {
+    ...init,
+    headers: { ...CORS_HEADERS, ...(init?.headers || {}) },
+  });
+}
+
 export async function GET(req: NextRequest) {
   try {
     const sessionIdParam = req.nextUrl.searchParams.get("session_id");
@@ -29,24 +46,21 @@ export async function GET(req: NextRequest) {
         include: { items: true },
       });
       if (!existing) {
-        return NextResponse.json(
-          { error: "Order not found" },
-          { status: 404 }
-        );
+        return jsonWithCors({ error: "Order not found" }, { status: 404 });
       }
       const safeOrder = adminSession ? existing : sanitizePublicOrder(existing);
       if (existing.paymentStatus === "PAID") {
-        return NextResponse.json({ paid: true, order: safeOrder });
+        return jsonWithCors({ paid: true, order: safeOrder });
       }
       if (existing.paymentIntentId.startsWith("cs_")) {
         targetSessionId = existing.paymentIntentId;
       } else {
-        return NextResponse.json({ paid: false, order: safeOrder });
+        return jsonWithCors({ paid: false, order: safeOrder });
       }
     }
 
     if (!targetSessionId) {
-      return NextResponse.json(
+      return jsonWithCors(
         { error: "session_id or orderNumber is required" },
         { status: 400 }
       );
@@ -64,7 +78,7 @@ export async function GET(req: NextRequest) {
     });
 
     if (!order) {
-      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+      return jsonWithCors({ error: "Order not found" }, { status: 404 });
     }
 
     if (session.payment_status === "paid") {
@@ -133,7 +147,7 @@ export async function GET(req: NextRequest) {
         }
         await Promise.all(tasks);
       }
-      return NextResponse.json({
+      return jsonWithCors({
         paid: true,
         order:
           adminSession || sessionIdParam
@@ -142,7 +156,7 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({
+    return jsonWithCors({
       paid: false,
       order:
         adminSession || sessionIdParam
@@ -151,7 +165,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (err) {
     console.error("Stripe verification error:", err);
-    return NextResponse.json(
+    return jsonWithCors(
       {
         error:
           err instanceof Error

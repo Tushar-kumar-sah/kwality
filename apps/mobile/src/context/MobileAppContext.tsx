@@ -5,7 +5,6 @@ import React, {
   useEffect,
   useState,
 } from "react";
-import { NativeModules, Platform, TurboModuleRegistry } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   INITIAL_DB,
@@ -31,6 +30,12 @@ export interface CartEntry {
   specialInstructions?: string;
 }
 
+export interface PendingCheckout {
+  orderNumber: string;
+  sessionId?: string;
+  url: string;
+}
+
 interface MobileAppContextValue {
   apiBaseUrl: string;
   branches: Branch[];
@@ -51,6 +56,8 @@ interface MobileAppContextValue {
   itemCount: number;
   lastOrderNumber: string;
   setLastOrderNumber: (num: string) => void;
+  pendingCheckout: PendingCheckout | null;
+  setPendingCheckout: (pending: PendingCheckout | null) => void;
   localOrders: Order[];
   saveLocalOrder: (order: Order) => void;
   isChatOpen: boolean;
@@ -65,31 +72,9 @@ const PRODUCTION_API_URL = "https://www.kwalitybakersfield.com";
 function resolveApiBaseUrl(): string {
   const envUrl = process.env.EXPO_PUBLIC_API_URL;
   if (envUrl) return envUrl.replace(/\/$/, "");
-  if (typeof __DEV__ !== "undefined" && !__DEV__) {
-    return PRODUCTION_API_URL;
-  }
-  if (Platform.OS === "web") return "http://localhost:3000";
-
-  // Extract Metro bundler host IP so Expo Go on physical devices hits port 3000 automatically
-  try {
-    const turboSource = TurboModuleRegistry.get<{
-      getConstants?: () => { scriptURL?: string };
-    }>("SourceCode");
-    const scriptURL: string | undefined =
-      turboSource?.getConstants?.()?.scriptURL ||
-      NativeModules?.SourceCode?.scriptURL;
-    if (scriptURL) {
-      const host = scriptURL.split("://")[1]?.split(":")[0];
-      if (host && host !== "localhost") {
-        return `http://${host}:3000`;
-      }
-    }
-  } catch {
-    // ignore
-  }
-  return Platform.OS === "android"
-    ? "http://10.0.2.2:3000"
-    : PRODUCTION_API_URL;
+  // Match Owner and Driver apps: default to live Kwality backend unless EXPO_PUBLIC_API_URL overrides it.
+  // Hitting port 3000 on LAN fails when no local Kwality web server is running or another app owns port 3000.
+  return PRODUCTION_API_URL;
 }
 
 const MobileAppContext = createContext<MobileAppContextValue | null>(null);
@@ -112,6 +97,8 @@ export function MobileAppProvider({
     "badshah-falooda",
   ]);
   const [lastOrderNumber, setLastOrderNumber] = useState<string>("KW1084");
+  const [pendingCheckout, setPendingCheckout] =
+    useState<PendingCheckout | null>(null);
   const [localOrders, setLocalOrders] = useState<Order[]>(INITIAL_DB.orders);
   const [isChatOpen, setChatOpen] = useState(false);
 
@@ -161,6 +148,9 @@ export function MobileAppProvider({
         if (parsed.branchId) setBranchId(parsed.branchId);
         if (parsed.orderType) setOrderType(parsed.orderType);
         if (parsed.lastOrderNumber) setLastOrderNumber(parsed.lastOrderNumber);
+        if (parsed.pendingCheckout?.orderNumber && parsed.pendingCheckout?.url) {
+          setPendingCheckout(parsed.pendingCheckout);
+        }
       })
       .catch(() => {});
   }, []);
@@ -174,9 +164,10 @@ export function MobileAppProvider({
         branchId,
         orderType,
         lastOrderNumber,
+        pendingCheckout,
       })
     ).catch(() => {});
-  }, [items, favorites, branchId, orderType, lastOrderNumber]);
+  }, [items, favorites, branchId, orderType, lastOrderNumber, pendingCheckout]);
 
   const toggleFavorite = (id: string) => {
     setFavorites((prev) =>
@@ -220,10 +211,13 @@ export function MobileAppProvider({
 
   const clearCart = () => setItems([]);
 
-  const saveLocalOrder = (order: Order) => {
-    setLocalOrders((prev) => [order, ...prev]);
+  const saveLocalOrder = useCallback((order: Order) => {
+    setLocalOrders((prev) => [
+      order,
+      ...prev.filter((o) => o.orderNumber !== order.orderNumber),
+    ]);
     setLastOrderNumber(order.orderNumber);
-  };
+  }, []);
 
   const subtotal = items.reduce(
     (sum, item) => sum + item.unitPrice * item.quantity,
@@ -253,6 +247,8 @@ export function MobileAppProvider({
         itemCount,
         lastOrderNumber,
         setLastOrderNumber,
+        pendingCheckout,
+        setPendingCheckout,
         localOrders,
         saveLocalOrder,
         isChatOpen,

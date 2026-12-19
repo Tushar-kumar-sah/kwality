@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   Image,
   Linking,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -65,6 +67,8 @@ export function OrderScreen() {
     clearCart,
     subtotal,
     lastOrderNumber,
+    pendingCheckout,
+    setPendingCheckout,
     localOrders,
     saveLocalOrder,
   } = useMobileApp();
@@ -149,27 +153,77 @@ export function OrderScreen() {
   const tax = Number((taxable * 0.0825).toFixed(2));
   const total = Number((taxable + tax + deliveryFee).toFixed(2));
 
+  const openStripeUrl = useCallback(async (url: string): Promise<boolean> => {
+    try {
+      if (Platform.OS === "web" && typeof window !== "undefined") {
+        window.location.href = url;
+        return true;
+      }
+      await Linking.openURL(url);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
   const fetchTrackedOrder = useCallback(
-    async (code: string, quiet = false) => {
+    async (code: string, quiet = false, explicitSessionId?: string) => {
       const clean = code.trim().toUpperCase();
-      if (!clean) return;
+      const targetSessionId =
+        explicitSessionId ||
+        (pendingCheckout &&
+        clean &&
+        pendingCheckout.orderNumber.toUpperCase() === clean
+          ? pendingCheckout.sessionId
+          : undefined);
+      if (!clean && !targetSessionId) return;
       if (!quiet) {
         setTrackingLoading(true);
         setTrackError(null);
       }
       try {
+        const verifyQuery = targetSessionId
+          ? `session_id=${encodeURIComponent(targetSessionId)}`
+          : `orderNumber=${encodeURIComponent(clean)}`;
         const verifyRes = await fetch(
-          `${apiBaseUrl}/api/checkout/verify?orderNumber=${encodeURIComponent(
-            clean
-          )}`
+          `${apiBaseUrl}/api/checkout/verify?${verifyQuery}`
         );
         if (verifyRes.ok) {
-          const verifyData = await verifyRes.json();
+          const verifyData = (await verifyRes.json()) as {
+            paid?: boolean;
+            order?: Order;
+          };
           if (verifyData.order) {
             setTrackedOrder(verifyData.order);
+            setTrackQuery(verifyData.order.orderNumber);
+            saveLocalOrder(verifyData.order);
+            if (verifyData.paid) {
+              if (
+                pendingCheckout &&
+                (pendingCheckout.orderNumber.toUpperCase() ===
+                  verifyData.order.orderNumber.toUpperCase() ||
+                  (targetSessionId &&
+                    pendingCheckout.sessionId === targetSessionId))
+              ) {
+                setPendingCheckout(null);
+                clearCart();
+                setAppliedCode(null);
+                setCouponInput("");
+                void registerCustomerPushToken(
+                  apiBaseUrl,
+                  verifyData.order.orderNumber
+                );
+              }
+            }
             if (!quiet) setTrackingLoading(false);
             return;
           }
+        }
+        if (!clean) {
+          if (!quiet) {
+            setTrackError("Could not verify Stripe payment yet. Please retry.");
+          }
+          return;
         }
         const res = await fetch(
           `${apiBaseUrl}/api/orders?orderNumber=${encodeURIComponent(clean)}`
@@ -207,8 +261,62 @@ export function OrderScreen() {
         if (!quiet) setTrackingLoading(false);
       }
     },
-    [apiBaseUrl, localOrders]
+    [
+      apiBaseUrl,
+      clearCart,
+      localOrders,
+      pendingCheckout,
+      saveLocalOrder,
+      setPendingCheckout,
+    ]
   );
+
+  // Handle Stripe return deep links (kwality://order?session_id=... | order=... | canceled=1)
+  const lastHandledParamsRef = React.useRef<string>("");
+  useEffect(() => {
+    const params = route.params;
+    if (!params) return;
+    const key = `${params.canceled || ""}|${params.session_id || ""}|${params.order || ""}`;
+    if (!key.replace(/\|/g, "") || lastHandledParamsRef.current === key) return;
+    lastHandledParamsRef.current = key;
+    if (params.canceled === "1") {
+      setMode("CART");
+      setCheckoutError(
+        "Stripe Checkout was canceled. Your bag is still saved so you can try again."
+      );
+      return;
+    }
+    if (params.session_id) {
+      setMode("TRACK");
+      void fetchTrackedOrder(params.order || "", false, params.session_id);
+      return;
+    }
+    if (params.order) {
+      setMode("TRACK");
+      setTrackQuery(params.order);
+      void fetchTrackedOrder(params.order, false);
+    }
+  }, [fetchTrackedOrder, route.params]);
+
+  // Automatically re-verify pending Stripe checkout when returning to the app
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (nextState !== "active") return;
+      if (pendingCheckout) {
+        void fetchTrackedOrder(
+          pendingCheckout.orderNumber,
+          false,
+          pendingCheckout.sessionId
+        );
+      } else if (
+        mode === "TRACK" &&
+        trackedOrder?.paymentStatus === "PENDING"
+      ) {
+        void fetchTrackedOrder(trackedOrder.orderNumber, true);
+      }
+    });
+    return () => sub.remove();
+  }, [fetchTrackedOrder, mode, pendingCheckout, trackedOrder]);
 
   useEffect(() => {
     if (orderType !== "DELIVERY") return;
@@ -337,6 +445,8 @@ export function OrderScreen() {
         : {}),
       scheduledTime: "ASAP (30–40 mins)",
       couponCode: matchedCoupon?.code,
+      successUrl: `${apiBaseUrl}/order?session_id={CHECKOUT_SESSION_ID}&source=app`,
+      cancelUrl: `${apiBaseUrl}/order?canceled=1&source=app`,
       items: items.map((i) => ({
         menuItemId: i.menuItem.id,
         quantity: i.quantity,
@@ -356,11 +466,12 @@ export function OrderScreen() {
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         order?: Order;
+        sessionId?: string;
         url?: string;
       };
-      if (!res.ok || !data.order) {
+      if (!res.ok || !data.order || !data.url) {
         setCheckoutError(
-          data.error || `Unable to start checkout (${res.status}). Please retry.`
+          data.error || `Unable to start Stripe checkout (${res.status}). Please retry.`
         );
         return;
       }
@@ -368,14 +479,19 @@ export function OrderScreen() {
       saveLocalOrder(data.order);
       setTrackedOrder(data.order);
       setTrackQuery(data.order.orderNumber);
+      setPendingCheckout({
+        orderNumber: data.order.orderNumber,
+        sessionId: data.sessionId,
+        url: data.url,
+      });
       void registerCustomerPushToken(apiBaseUrl, data.order.orderNumber);
-      clearCart();
-      setAppliedCode(null);
-      setCouponInput("");
-      setMode("TRACK");
 
-      if (data.url) {
-        await Linking.openURL(data.url);
+      const opened = await openStripeUrl(data.url);
+      setMode("TRACK");
+      if (!opened) {
+        setTrackError(
+          "Could not open Stripe Checkout automatically. Tap 'Complete Payment in Stripe' below."
+        );
       }
     } catch {
       setCheckoutError(
@@ -838,14 +954,38 @@ export function OrderScreen() {
                   </Text>
                 </View>
                 {trackedOrder.paymentStatus === "PENDING" ? (
-                  <TouchableOpacity
-                    onPress={() => fetchTrackedOrder(trackedOrder.orderNumber)}
-                    style={[styles.applyBtn, { marginTop: 10, alignSelf: "flex-start" }]}
-                  >
-                    <Text style={styles.applyBtnText}>
-                      Refresh / Verify Payment
-                    </Text>
-                  </TouchableOpacity>
+                  <View style={styles.pendingActionsRow}>
+                    {pendingCheckout &&
+                    pendingCheckout.orderNumber.toUpperCase() ===
+                      trackedOrder.orderNumber.toUpperCase() ? (
+                      <TouchableOpacity
+                        onPress={() => {
+                          void openStripeUrl(pendingCheckout.url).then((ok) => {
+                            if (!ok) {
+                              setTrackError(
+                                "Unable to open Stripe Checkout on this device."
+                              );
+                            }
+                          });
+                        }}
+                        style={styles.resumeStripeBtn}
+                      >
+                        <Text style={styles.resumeStripeText}>
+                          Complete Payment in Stripe
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    <TouchableOpacity
+                      onPress={() =>
+                        fetchTrackedOrder(trackedOrder.orderNumber)
+                      }
+                      style={[styles.applyBtn, { paddingVertical: 10 }]}
+                    >
+                      <Text style={styles.applyBtnText}>
+                        Verify Payment
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 ) : null}
               </View>
             </View>
@@ -1286,5 +1426,23 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: KWALITY_COLORS.red,
     textDecorationLine: "underline",
+  },
+  pendingActionsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 10,
+  },
+  resumeStripeBtn: {
+    backgroundColor: KWALITY_COLORS.red,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    justifyContent: "center",
+  },
+  resumeStripeText: {
+    color: "#FFF",
+    fontSize: 12,
+    fontWeight: "800",
   },
 });
