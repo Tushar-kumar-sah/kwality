@@ -40,6 +40,7 @@ function MenuContent() {
   const [search, setSearch] = useState("");
   const [dietFilter, setDietFilter] = useState<"ALL" | "VEG" | "NON_VEG">("ALL");
   const [muted, setMuted] = useState(true);
+  const [videoReady, setVideoReady] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [allStationsOpen, setAllStationsOpen] = useState(false);
   const pillsRef = useRef<HTMLDivElement | null>(null);
@@ -68,10 +69,30 @@ function MenuContent() {
   }, []);
 
   useEffect(() => {
+    // Let visible menu dish images claim bandwidth first before fetching the hero MP4
+    const t = setTimeout(() => setVideoReady(true), 1200);
+    return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
     fetch("/api/menu")
       .then((r) => r.json())
       .then((data) => {
-        if (Array.isArray(data.menuItems)) setItems(data.menuItems);
+        if (!Array.isArray(data.menuItems) || data.menuItems.length === 0) return;
+        setItems((prev) => {
+          if (
+            prev.length === data.menuItems.length &&
+            prev.every(
+              (p, i) =>
+                p.id === data.menuItems[i]?.id &&
+                p.price === data.menuItems[i]?.price &&
+                p.image === data.menuItems[i]?.image
+            )
+          ) {
+            return prev;
+          }
+          return data.menuItems;
+        });
       })
       .catch(() => {});
   }, []);
@@ -184,16 +205,24 @@ function MenuContent() {
       {/* Full-bleed Our Menu Video Banner — compact on mobile so menu items show immediately */}
       <section className="relative overflow-hidden bg-[#240508] text-white min-h-[165px] sm:min-h-[280px] flex items-center">
         <div className="absolute inset-0">
-          <video
-            src="/videos/chef-hero.mp4"
-            poster="/images/biryani.jpg"
-            autoPlay
-            muted={muted}
-            loop
-            playsInline
-            preload="metadata"
+          <img
+            src="/images/biryani.jpg"
+            alt="Kwality Indian Kitchen"
+            fetchPriority="high"
             className="w-full h-full object-cover"
           />
+          {videoReady && (
+            <video
+              src="/videos/chef-hero.mp4"
+              poster="/images/biryani.jpg"
+              autoPlay
+              muted={muted}
+              loop
+              playsInline
+              preload="none"
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+          )}
           <div
             className="pointer-events-none absolute inset-0"
             style={{

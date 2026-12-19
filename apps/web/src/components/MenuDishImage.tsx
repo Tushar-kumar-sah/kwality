@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { UtensilsCrossed } from "lucide-react";
 
 const MAX_RETRIES = 3;
-const RETRY_DELAYS_MS = [450, 1100, 2200];
+const RETRY_DELAYS_MS = [250, 700, 1400];
 
 interface MenuDishImageProps {
   src: string;
@@ -116,12 +116,12 @@ export function MenuDishImage({
         ref={imgRef}
         src={resolvedSrc}
         alt={alt}
-        loading={eager ? "eager" : "lazy"}
+        loading={eager || attempt > 0 ? "eager" : "lazy"}
         fetchPriority={eager ? "high" : "auto"}
         decoding="async"
         onLoad={handleLoad}
         onError={handleError}
-        className={`${className} transition-opacity duration-300 ${
+        className={`${className} transition-opacity duration-200 ${
           loaded ? "opacity-100" : "opacity-0"
         }`}
       />

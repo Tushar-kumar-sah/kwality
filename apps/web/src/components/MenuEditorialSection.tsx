@@ -457,7 +457,17 @@ export function MenuEditorialSection({
     <section
       ref={sectionRef}
       id={`section-${meta.id}`}
-      className={`relative overflow-hidden py-8 sm:py-16 border-b transition-colors duration-700 animate-menu-section-open ${theme.sectionBg} ${theme.divider} scroll-mt-44 sm:scroll-mt-36`}
+      style={
+        sectionIndex > 1
+          ? {
+              contentVisibility: "auto",
+              containIntrinsicSize: "auto 900px",
+            }
+          : undefined
+      }
+      className={`relative overflow-hidden py-8 sm:py-16 border-b transition-colors duration-700 ${
+        sectionIndex === 0 ? "animate-menu-section-open" : ""
+      } ${theme.sectionBg} ${theme.divider} scroll-mt-44 sm:scroll-mt-36`}
     >
       {/* Ambient Radial Spotlight */}
       <div
@@ -565,12 +575,19 @@ export function MenuEditorialSection({
                 const isFav = favorites.includes(item.id);
                 const isAdded = addedId === item.id;
                 const isClicked = clickedId === item.id;
+                const shouldAnimateCard = reopenCount > 0 || (sectionIndex === 0 && idx < 8);
 
                 return (
                   <article
                     key={item.id}
-                    style={{ animationDelay: `${Math.min(idx, 7) * 45}ms` }}
-                    className={`animate-dish-card-open group h-full rounded-2xl border shadow-sm hover:shadow-2xl active:scale-[0.97] active:shadow-md transition-all duration-300 hover:-translate-y-2 overflow-hidden flex flex-col touch-manipulation ${theme.cardBg} ${
+                    style={
+                      shouldAnimateCard
+                        ? { animationDelay: `${Math.min(idx, 6) * 35}ms` }
+                        : undefined
+                    }
+                    className={`${
+                      shouldAnimateCard ? "animate-dish-card-open" : ""
+                    } group h-full rounded-2xl border shadow-sm hover:shadow-2xl active:scale-[0.97] active:shadow-md transition-all duration-300 hover:-translate-y-2 overflow-hidden flex flex-col touch-manipulation ${theme.cardBg} ${
                       isClicked
                         ? "ring-2 ring-[#C9A24D] scale-[0.97] shadow-xl"
                         : ""
@@ -590,7 +607,7 @@ export function MenuEditorialSection({
                         <MenuDishImage
                           src={item.image}
                           alt={item.name}
-                          eager={sectionIndex === 0 && idx < 8}
+                          eager={sectionIndex === 0 && idx < 12}
                           isDark={isDark}
                           className={`w-full h-full object-contain group-hover:scale-105 group-active:scale-105 transition-transform duration-500 ${
                             isClicked ? "scale-105" : ""
