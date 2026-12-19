@@ -12,6 +12,12 @@ out/
 .env.local
 data/kwality-db.json
 
+# Firebase configs & service account keys
+google-services.json
+GoogleService-Info.plist
+*firebase-adminsdk*.json
+delivery-platform/backend/dist/
+
 # OS
 .DS_Store
 Thumbs.db
