@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "218531088348",
+    "project_id": "kwality-bakersfield-app",
+    "storage_bucket": "kwality-bakersfield-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:218531088348:android:553191ff4971c5ffb5f119",
+        "android_client_info": {
+          "package_name": "com.kwality.bakersfield"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBeuF2FE6Is3G6aZGqZMzc_Nx0lJ30Alag"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:218531088348:android:72aab3273c8febf5b5f119",
+        "android_client_info": {
+          "package_name": "com.kwality.bakersfield.driver"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBeuF2FE6Is3G6aZGqZMzc_Nx0lJ30Alag"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:218531088348:android:96979ee6b4f5b3d5b5f119",
+        "android_client_info": {
+          "package_name": "com.kwality.bakersfield.owner"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBeuF2FE6Is3G6aZGqZMzc_Nx0lJ30Alag"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

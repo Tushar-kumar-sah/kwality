@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Image,
   Linking,
+  Modal,
   Platform,
   RefreshControl,
   ScrollView,
@@ -18,6 +19,10 @@ import { useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { DriverHeader } from "../components/DriverHeader";
 import {
+  InAppNavigationModal,
+  type NavLegMode,
+} from "../components/InAppNavigationModal";
+import {
   type DriverScopedOrder,
   useDriverApp,
 } from "../context/DriverAppContext";
@@ -26,49 +31,15 @@ import {
   DRIVER_COLORS,
   getDriverOrderMeta,
 } from "../theme/driverTheme";
+import {
+  type DrivingRouteResult,
+  fetchDrivingRoute,
+} from "../utils/driverRoute";
 import type { DriverTabParamList } from "../types/navigation";
 
 function getStepIndex(status: string): number {
   const idx = DELIVERY_STEPS.findIndex((s) => s.key === status);
   return idx >= 0 ? idx : 0;
-}
-
-function openNavigationPicker(opts: {
-  label: string;
-  address: string;
-  lat?: number;
-  lng?: number;
-}) {
-  const hasCoords =
-    typeof opts.lat === "number" &&
-    typeof opts.lng === "number" &&
-    Number.isFinite(opts.lat) &&
-    Number.isFinite(opts.lng);
-  const query = hasCoords
-    ? `${opts.lat},${opts.lng}`
-    : encodeURIComponent(opts.address);
-
-  const googleUrl = `https://www.google.com/maps/dir/?api=1&destination=${query}`;
-  const appleUrl = `http://maps.apple.com/?daddr=${query}&dirflg=d`;
-  const wazeUrl = `https://waze.com/ul?${
-    hasCoords ? `ll=${opts.lat},${opts.lng}` : `q=${encodeURIComponent(opts.address)}`
-  }&navigate=yes`;
-
-  if (Platform.OS === "ios") {
-    Alert.alert(`Navigate to ${opts.label}`, opts.address, [
-      { text: "Apple Maps", onPress: () => void Linking.openURL(appleUrl) },
-      { text: "Google Maps", onPress: () => void Linking.openURL(googleUrl) },
-      { text: "Waze", onPress: () => void Linking.openURL(wazeUrl) },
-      { text: "Cancel", style: "cancel" },
-    ]);
-    return;
-  }
-
-  Alert.alert(`Navigate to ${opts.label}`, opts.address, [
-    { text: "Google Maps", onPress: () => void Linking.openURL(googleUrl) },
-    { text: "Waze", onPress: () => void Linking.openURL(wazeUrl) },
-    { text: "Cancel", style: "cancel" },
-  ]);
 }
 
 function callNumber(phone: string) {
@@ -77,42 +48,222 @@ function callNumber(phone: string) {
   void Linking.openURL(`tel:${cleaned}`);
 }
 
+function isAfterPickup(status: string): boolean {
+  return status === "PICKED_UP" || status === "OUT_FOR_DELIVERY";
+}
+
+function DeliveryRouteMap({
+  order,
+  branch,
+  driverCoords,
+  onOpenFullNav,
+}: {
+  order: DriverScopedOrder;
+  branch: { lat: number; lng: number; shortName: string; address: string };
+  driverCoords: { lat: number; lng: number; heading?: number } | null;
+  onOpenFullNav: (mode: NavLegMode) => void;
+}) {
+  const mapRef = useRef<MapView | null>(null);
+  const pickedUp = isAfterPickup(order.status);
+  const hasDrop =
+    typeof order.deliveryLat === "number" &&
+    typeof order.deliveryLng === "number";
+
+  const [route, setRoute] = useState<DrivingRouteResult | null>(null);
+
+  const originLat = driverCoords?.lat ?? branch.lat;
+  const originLng = driverCoords?.lng ?? branch.lng;
+  const destLat = pickedUp && hasDrop ? order.deliveryLat! : branch.lat;
+  const destLng = pickedUp && hasDrop ? order.deliveryLng! : branch.lng;
+
+  useEffect(() => {
+    let active = true;
+    const shouldFetch =
+      (pickedUp && hasDrop) || (!pickedUp && Boolean(driverCoords));
+    if (!shouldFetch) {
+      setRoute(null);
+      return;
+    }
+
+    fetchDrivingRoute(
+      { latitude: originLat, longitude: originLng },
+      { latitude: destLat, longitude: destLng },
+      pickedUp ? order.customerName : branch.shortName
+    ).then((res) => {
+      if (!active) return;
+      setRoute(res);
+      if (mapRef.current && res.coordinates.length >= 2) {
+        mapRef.current.fitToCoordinates(res.coordinates, {
+          edgePadding: { top: 44, right: 36, bottom: 52, left: 36 },
+          animated: true,
+        });
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [branch.shortName, destLat, destLng, driverCoords, hasDrop, order.customerName, originLat, originLng, pickedUp]);
+
+  const fallbackCoords =
+    hasDrop
+      ? [
+          ...(driverCoords
+            ? [{ latitude: driverCoords.lat, longitude: driverCoords.lng }]
+            : []),
+          { latitude: branch.lat, longitude: branch.lng },
+          { latitude: order.deliveryLat!, longitude: order.deliveryLng! },
+        ]
+      : [];
+
+  return (
+    <View style={[styles.mapCard, pickedUp && styles.mapCardLarge]}>
+      <MapView
+        ref={mapRef}
+        style={styles.mapView}
+        initialRegion={{
+          latitude: pickedUp && hasDrop ? (originLat + destLat) / 2 : branch.lat,
+          longitude: pickedUp && hasDrop ? (originLng + destLng) / 2 : branch.lng,
+          latitudeDelta: pickedUp ? 0.055 : 0.075,
+          longitudeDelta: pickedUp ? 0.055 : 0.075,
+        }}
+      >
+        <Marker
+          coordinate={{ latitude: branch.lat, longitude: branch.lng }}
+          title={`Pickup: ${branch.shortName}`}
+          description={branch.address}
+          pinColor="#A81820"
+        />
+        {hasDrop ? (
+          <Marker
+            coordinate={{
+              latitude: order.deliveryLat!,
+              longitude: order.deliveryLng!,
+            }}
+            title={`Drop-off: ${order.customerName}`}
+            description={order.deliveryAddress || "Customer drop-off"}
+            pinColor="#15803D"
+          />
+        ) : null}
+        {driverCoords ? (
+          <Marker
+            coordinate={{
+              latitude: driverCoords.lat,
+              longitude: driverCoords.lng,
+            }}
+            title="Your Live Location"
+            pinColor="#2563EB"
+          />
+        ) : null}
+        {(route?.coordinates.length ?? 0) >= 2 ? (
+          <Polyline
+            coordinates={route!.coordinates}
+            strokeColor={pickedUp ? "#15803D" : "#A81820"}
+            strokeWidth={4}
+          />
+        ) : fallbackCoords.length >= 2 ? (
+          <Polyline
+            coordinates={fallbackCoords}
+            strokeColor={pickedUp ? "#15803D" : "#A81820"}
+            strokeWidth={3}
+          />
+        ) : null}
+      </MapView>
+
+      <View style={styles.mapOverlayBadge}>
+        <Ionicons
+          name={pickedUp ? "navigate" : "storefront"}
+          size={12}
+          color={DRIVER_COLORS.white}
+        />
+        <Text style={styles.mapOverlayText}>
+          {pickedUp
+            ? route
+              ? `Drop Route • ${route.distanceMiles} mi • ${route.durationMinutes} min`
+              : "Live Route to Customer Drop-off"
+            : `Pickup at ${branch.shortName}`}
+        </Text>
+      </View>
+
+      <TouchableOpacity
+        activeOpacity={0.9}
+        onPress={() => onOpenFullNav(pickedUp ? "DROPOFF" : "PICKUP")}
+        style={[
+          styles.fullNavOverlayBtn,
+          { backgroundColor: pickedUp ? DRIVER_COLORS.emerald : DRIVER_COLORS.red },
+        ]}
+      >
+        <Ionicons name="navigate" size={14} color={DRIVER_COLORS.white} />
+        <Text style={styles.fullNavOverlayText}>
+          Start Turn-by-Turn
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 export function ActiveDeliveryScreen() {
   const {
     state,
     driver,
     driverCoords,
+    isDevPreview,
     syncing,
     mutating,
     refreshState,
     mutate,
+    triggerTestBuzzAlert,
   } = useDriverApp();
   const navigation =
     useNavigation<BottomTabNavigationProp<DriverTabParamList>>();
 
+  const [photoProof, setPhotoProof] = useState<{
+    order: DriverScopedOrder;
+    uri: string;
+    base64: string;
+    mimeType: string;
+  } | null>(null);
+  const [activeNav, setActiveNav] = useState<{
+    orderId: string;
+    mode: NavLegMode;
+  } | null>(null);
+
   const assigned = state?.assignedOrders ?? [];
   const openCount = state?.openQueueOrders.length ?? 0;
   const branches = state?.branches ?? [];
+  const navOrder = activeNav
+    ? assigned.find((o) => o.id === activeNav.orderId) ?? null
+    : null;
+  const navBranch = navOrder
+    ? branches.find((b) => b.id === navOrder.branchId) ?? null
+    : null;
 
   const getNextTransition = (
     status: string
-  ): { next: "PICKED_UP" | "OUT_FOR_DELIVERY" | "DELIVERED"; label: string } => {
-    if (status === "DRIVER_ASSIGNED" || status === "READY" || status === "PREPARING" || status === "ACCEPTED" || status === "PAID") {
-      return { next: "PICKED_UP", label: "Confirm Food Picked Up" };
+  ): { next: "PICKED_UP" | "DELIVERED"; label: string } => {
+    if (isAfterPickup(status)) {
+      return {
+        next: "DELIVERED",
+        label: "Take Drop-off Photo & Complete Order",
+      };
     }
-    if (status === "PICKED_UP") {
-      return { next: "OUT_FOR_DELIVERY", label: "Start Out for Delivery" };
-    }
-    return { next: "DELIVERED", label: "Complete Delivery" };
+    return { next: "PICKED_UP", label: "Confirm Food Picked Up" };
   };
 
-  const completeWithPhoto = async (ord: DriverScopedOrder) => {
+  const openCameraForProof = async (ord: DriverScopedOrder) => {
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (perm.status !== "granted") {
         Alert.alert(
           "Camera Permission Needed",
-          "Enable camera access to capture drop-off proof, or complete without photo."
+          "Allow camera access to take the drop-off picture, or choose a photo from gallery.",
+          [
+            { text: "Cancel", style: "cancel" },
+            {
+              text: "Choose from Gallery",
+              onPress: () => void openGalleryForProof(ord),
+            },
+          ]
         );
         return;
       }
@@ -123,49 +274,84 @@ export function ActiveDeliveryScreen() {
       });
       if (result.canceled || !result.assets?.[0]?.base64) return;
       const asset = result.assets[0];
-      await mutate({
-        action: "ADVANCE_DELIVERY",
-        orderId: ord.id,
-        status: "DELIVERED",
-        deliveryPhotoBase64: asset.base64,
-        deliveryPhotoMimeType: asset.mimeType || "image/jpeg",
+      setPhotoProof({
+        order: ord,
+        uri: asset.uri,
+        base64: asset.base64!,
+        mimeType: asset.mimeType || "image/jpeg",
       });
     } catch {
-      Alert.alert("Camera Error", "Could not open camera on this device.");
+      Alert.alert("Camera Unavailable", "Select a drop-off picture from gallery instead.", [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Open Gallery",
+          onPress: () => void openGalleryForProof(ord),
+        },
+      ]);
     }
   };
 
-  const handleAdvance = (ord: DriverScopedOrder) => {
+  const openGalleryForProof = async (ord: DriverScopedOrder) => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (perm.status !== "granted") {
+        Alert.alert("Permission Needed", "Allow photo access to attach drop-off proof.");
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        quality: 0.45,
+        base64: true,
+      });
+      if (result.canceled || !result.assets?.[0]?.base64) return;
+      const asset = result.assets[0];
+      setPhotoProof({
+        order: ord,
+        uri: asset.uri,
+        base64: asset.base64!,
+        mimeType: asset.mimeType || "image/jpeg",
+      });
+    } catch {
+      Alert.alert("Photo Error", "Could not open gallery on this device.");
+    }
+  };
+
+  const submitPhotoCompletion = async () => {
+    if (!photoProof) return;
+    const ord = photoProof.order;
+    const ok = await mutate({
+      action: "ADVANCE_DELIVERY",
+      orderId: ord.id,
+      status: "DELIVERED",
+      deliveryPhotoBase64: photoProof.base64,
+      deliveryPhotoMimeType: photoProof.mimeType,
+    });
+    if (ok) {
+      setPhotoProof(null);
+      Alert.alert(
+        "Order Completed!",
+        `Drop-off photo saved and Order #${ord.orderNumber} is marked DELIVERED. Owner & customer have been notified.`
+      );
+    }
+  };
+
+  const handleAdvance = async (ord: DriverScopedOrder) => {
     const { next } = getNextTransition(ord.status);
     if (next === "DELIVERED") {
-      Alert.alert(
-        "Complete Delivery",
-        `Confirm order #${ord.orderNumber} was handed off to ${ord.customerName}.`,
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Take Drop-off Photo",
-            onPress: () => void completeWithPhoto(ord),
-          },
-          {
-            text: "Mark Delivered",
-            onPress: () =>
-              void mutate({
-                action: "ADVANCE_DELIVERY",
-                orderId: ord.id,
-                status: "DELIVERED",
-              }),
-          },
-        ]
-      );
+      // Open camera directly so driver takes the drop-off picture and completes the order
+      void openCameraForProof(ord);
       return;
     }
 
-    void mutate({
+    const ok = await mutate({
       action: "ADVANCE_DELIVERY",
       orderId: ord.id,
-      status: next,
+      status: "PICKED_UP",
     });
+    if (ok) {
+      // Immediately launch full-screen in-app turn-by-turn route to customer drop-off!
+      setActiveNav({ orderId: ord.id, mode: "DROPOFF" });
+    }
   };
 
   return (
@@ -225,6 +411,18 @@ export function ActiveDeliveryScreen() {
                 </Text>
               </TouchableOpacity>
             )}
+
+            {isDevPreview ? (
+              <TouchableOpacity
+                onPress={triggerTestBuzzAlert}
+                style={styles.testBuzzBtn}
+              >
+                <Ionicons name="notifications-outline" size={15} color={DRIVER_COLORS.red} />
+                <Text style={styles.testBuzzText}>
+                  Test Buzz Alert (Pickup &amp; Drop Popup)
+                </Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         ) : (
           assigned.map((ord) => {
@@ -232,6 +430,7 @@ export function ActiveDeliveryScreen() {
             const stepIdx = getStepIndex(ord.status);
             const meta = getDriverOrderMeta(ord.status);
             const nextStep = getNextTransition(ord.status);
+            const pickedUp = isAfterPickup(ord.status);
             const pickupAddress = branch
               ? `${branch.address}, ${branch.cityStateZip}`
               : "5625 California Ave, Bakersfield, CA";
@@ -282,106 +481,65 @@ export function ActiveDeliveryScreen() {
                   </View>
                 </View>
 
-                {/* Embedded Live Pickup → Drop-off Map */}
+                {/* Embedded Live Route Map (tapping Start Turn-by-Turn opens full-screen guidance inside the app) */}
                 {Platform.OS !== "web" && branch ? (
-                  <View style={styles.mapCard}>
-                    <MapView
-                      style={styles.mapView}
-                      initialRegion={{
-                        latitude:
-                          ord.deliveryLat !== undefined
-                            ? (branch.lat + ord.deliveryLat) / 2
-                            : branch.lat,
-                        longitude:
-                          ord.deliveryLng !== undefined
-                            ? (branch.lng + ord.deliveryLng) / 2
-                            : branch.lng,
-                        latitudeDelta: 0.08,
-                        longitudeDelta: 0.08,
-                      }}
-                    >
-                      <Marker
-                        coordinate={{ latitude: branch.lat, longitude: branch.lng }}
-                        title={`Pickup: ${branch.shortName}`}
-                        description={branch.address}
-                        pinColor="#A81820"
-                      />
-                      {typeof ord.deliveryLat === "number" &&
-                      typeof ord.deliveryLng === "number" ? (
-                        <Marker
-                          coordinate={{
-                            latitude: ord.deliveryLat,
-                            longitude: ord.deliveryLng,
-                          }}
-                          title={`Drop-off: ${ord.customerName}`}
-                          description={dropoffAddress}
-                          pinColor="#15803D"
-                        />
-                      ) : null}
-                      {driverCoords ? (
-                        <Marker
-                          coordinate={{
-                            latitude: driverCoords.lat,
-                            longitude: driverCoords.lng,
-                          }}
-                          title="Your Live Location"
-                          pinColor="#2563EB"
-                        />
-                      ) : null}
-                      {typeof ord.deliveryLat === "number" &&
-                      typeof ord.deliveryLng === "number" ? (
-                        <Polyline
-                          coordinates={[
-                            ...(driverCoords
-                              ? [{ latitude: driverCoords.lat, longitude: driverCoords.lng }]
-                              : []),
-                            { latitude: branch.lat, longitude: branch.lng },
-                            { latitude: ord.deliveryLat, longitude: ord.deliveryLng },
-                          ]}
-                          strokeColor="#A81820"
-                          strokeWidth={3}
-                        />
-                      ) : null}
-                    </MapView>
-                  </View>
+                  <DeliveryRouteMap
+                    order={ord}
+                    branch={branch}
+                    driverCoords={driverCoords}
+                    onOpenFullNav={(mode) =>
+                      setActiveNav({ orderId: ord.id, mode })
+                    }
+                  />
                 ) : null}
 
-                {/* Pickup Branch Card */}
-                <View style={styles.locationCard}>
-                  <View style={styles.locTagRow}>
-                    <Ionicons
-                      name="storefront"
-                      size={14}
-                      color={DRIVER_COLORS.red}
-                    />
-                    <Text style={styles.locTag}>PICKUP KITCHEN</Text>
-                  </View>
-                  <Text style={styles.locTitle}>
-                    {branch?.name || "Kwality Bakersfield"}
-                  </Text>
-                  <Text style={styles.locSub}>{pickupAddress}</Text>
-                  <View style={styles.actionRow}>
-                    <TouchableOpacity
-                      onPress={() =>
-                        openNavigationPicker({
-                          label: branch?.shortName || "Kwality Kitchen",
-                          address: pickupAddress,
-                          lat: branch?.lat,
-                          lng: branch?.lng,
-                        })
-                      }
-                      style={styles.outlineBtn}
-                    >
+                {/* After pickup, elevate Customer Drop-off Card right under the route map */}
+                {pickedUp ? (
+                  <View style={[styles.locationCard, styles.dropFocusCard]}>
+                    <View style={styles.locTagRow}>
                       <Ionicons
-                        name="navigate-outline"
-                        size={14}
-                        color={DRIVER_COLORS.red}
+                        name="location"
+                        size={15}
+                        color={DRIVER_COLORS.emerald}
                       />
-                      <Text style={styles.outlineBtnText}>Navigate Store</Text>
-                    </TouchableOpacity>
-                    {branch?.phone ? (
+                      <Text
+                        style={[styles.locTag, { color: DRIVER_COLORS.emerald }]}
+                      >
+                        NEXT STOP: CUSTOMER DROP-OFF
+                      </Text>
+                    </View>
+                    <Text style={styles.locTitle}>{ord.customerName}</Text>
+                    <Text style={styles.locSub}>{dropoffAddress}</Text>
+                    {ord.deliveryInstructions ? (
+                      <View style={styles.noteBox}>
+                        <Text style={styles.noteText}>
+                          Drop-off Info: {ord.deliveryInstructions}
+                        </Text>
+                      </View>
+                    ) : null}
+                    <View style={styles.actionRow}>
                       <TouchableOpacity
-                        onPress={() => callNumber(branch.phone)}
+                        onPress={() =>
+                          setActiveNav({ orderId: ord.id, mode: "DROPOFF" })
+                        }
+                        style={[styles.outlineBtn, styles.inAppNavBtnEmerald]}
+                      >
+                        <Ionicons
+                          name="navigate"
+                          size={14}
+                          color={DRIVER_COLORS.white}
+                        />
+                        <Text
+                          style={[
+                            styles.outlineBtnText,
+                            { color: DRIVER_COLORS.white },
+                          ]}
+                        >
+                          Guide Me (In-App)
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => callNumber(ord.customerPhone)}
                         style={styles.outlineBtn}
                       >
                         <Ionicons
@@ -395,82 +553,103 @@ export function ActiveDeliveryScreen() {
                             { color: DRIVER_COLORS.ink },
                           ]}
                         >
-                          Call Kitchen
+                          Call Customer
                         </Text>
                       </TouchableOpacity>
-                    ) : null}
+                    </View>
                   </View>
-                </View>
+                ) : (
+                  <>
+                    {/* Pickup Branch Card */}
+                    <View style={styles.locationCard}>
+                      <View style={styles.locTagRow}>
+                        <Ionicons
+                          name="storefront"
+                          size={14}
+                          color={DRIVER_COLORS.red}
+                        />
+                        <Text style={styles.locTag}>PICKUP KITCHEN</Text>
+                      </View>
+                      <Text style={styles.locTitle}>
+                        {branch?.name || "Kwality Bakersfield"}
+                      </Text>
+                      <Text style={styles.locSub}>{pickupAddress}</Text>
+                      <View style={styles.actionRow}>
+                        <TouchableOpacity
+                          onPress={() =>
+                            setActiveNav({ orderId: ord.id, mode: "PICKUP" })
+                          }
+                          style={[styles.outlineBtn, styles.inAppNavBtnRed]}
+                        >
+                          <Ionicons
+                            name="navigate"
+                            size={14}
+                            color={DRIVER_COLORS.white}
+                          />
+                          <Text
+                            style={[
+                              styles.outlineBtnText,
+                              { color: DRIVER_COLORS.white },
+                            ]}
+                          >
+                            Guide to Store
+                          </Text>
+                        </TouchableOpacity>
+                        {branch?.phone ? (
+                          <TouchableOpacity
+                            onPress={() => callNumber(branch.phone)}
+                            style={styles.outlineBtn}
+                          >
+                            <Ionicons
+                              name="call-outline"
+                              size={14}
+                              color={DRIVER_COLORS.ink}
+                            />
+                            <Text
+                              style={[
+                                styles.outlineBtnText,
+                                { color: DRIVER_COLORS.ink },
+                              ]}
+                            >
+                              Call Kitchen
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
+                      </View>
+                    </View>
 
-                {/* Customer Dropoff Card */}
-                <View style={styles.locationCard}>
-                  <View style={styles.locTagRow}>
-                    <Ionicons
-                      name="location"
-                      size={14}
-                      color={DRIVER_COLORS.emerald}
-                    />
-                    <Text
-                      style={[styles.locTag, { color: DRIVER_COLORS.emerald }]}
-                    >
-                      CUSTOMER DROP-OFF
-                    </Text>
-                  </View>
-                  <Text style={styles.locTitle}>{ord.customerName}</Text>
-                  <Text style={styles.locSub}>{dropoffAddress}</Text>
-                  {ord.deliveryInstructions ? (
-                    <View style={styles.noteBox}>
-                      <Text style={styles.noteText}>
-                        Drop-off Info: {ord.deliveryInstructions}
-                      </Text>
+                    {/* Customer Dropoff Preview */}
+                    <View style={styles.locationCard}>
+                      <View style={styles.locTagRow}>
+                        <Ionicons
+                          name="location"
+                          size={14}
+                          color={DRIVER_COLORS.emerald}
+                        />
+                        <Text
+                          style={[styles.locTag, { color: DRIVER_COLORS.emerald }]}
+                        >
+                          DROP-OFF PREVIEW
+                        </Text>
+                      </View>
+                      <Text style={styles.locTitle}>{ord.customerName}</Text>
+                      <Text style={styles.locSub}>{dropoffAddress}</Text>
+                      {ord.deliveryInstructions ? (
+                        <View style={styles.noteBox}>
+                          <Text style={styles.noteText}>
+                            Drop-off Info: {ord.deliveryInstructions}
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
-                  ) : null}
-                  {ord.notes ? (
-                    <View style={styles.noteBox}>
-                      <Text style={styles.noteText}>Note: {ord.notes}</Text>
-                    </View>
-                  ) : null}
-                  <View style={styles.actionRow}>
-                    <TouchableOpacity
-                      onPress={() =>
-                        openNavigationPicker({
-                          label: ord.customerName,
-                          address: dropoffAddress,
-                          lat: ord.deliveryLat,
-                          lng: ord.deliveryLng,
-                        })
-                      }
-                      style={styles.outlineBtn}
-                    >
-                      <Ionicons
-                        name="navigate-outline"
-                        size={14}
-                        color={DRIVER_COLORS.red}
-                      />
-                      <Text style={styles.outlineBtnText}>
-                        Navigate Customer
-                      </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => callNumber(ord.customerPhone)}
-                      style={styles.outlineBtn}
-                    >
-                      <Ionicons
-                        name="call-outline"
-                        size={14}
-                        color={DRIVER_COLORS.ink}
-                      />
-                      <Text
-                        style={[
-                          styles.outlineBtnText,
-                          { color: DRIVER_COLORS.ink },
-                        ]}
-                      >
-                        Call Customer
-                      </Text>
-                    </TouchableOpacity>
+                  </>
+                )}
+
+                {ord.notes ? (
+                  <View style={styles.noteBox}>
+                    <Text style={styles.noteText}>Order Note: {ord.notes}</Text>
                   </View>
-                </View>
+                ) : null}
 
                 {/* Bag Verification Checklist */}
                 <View style={styles.locationCard}>
@@ -509,14 +688,14 @@ export function ActiveDeliveryScreen() {
                 {/* Primary Thumb CTA */}
                 <TouchableOpacity
                   disabled={mutating}
-                  onPress={() => handleAdvance(ord)}
+                  onPress={() => void handleAdvance(ord)}
                   activeOpacity={0.85}
                   style={styles.advanceCta}
                 >
                   <Ionicons
                     name={
                       nextStep.next === "DELIVERED"
-                        ? "checkmark-done-circle"
+                        ? "camera"
                         : "arrow-forward-circle"
                     }
                     size={20}
@@ -529,6 +708,109 @@ export function ActiveDeliveryScreen() {
           })
         )}
       </ScrollView>
+
+      {/* Proof-of-Delivery Photo Confirmation Modal */}
+      <Modal
+        visible={Boolean(photoProof)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPhotoProof(null)}
+      >
+        <View style={styles.photoModalOverlay}>
+          <View style={styles.photoModalCard}>
+            <Text style={styles.photoModalTitle}>
+              Confirm Drop-off Photo #{photoProof?.order.orderNumber}
+            </Text>
+            <Text style={styles.photoModalSub}>
+              Verify the picture clearly shows the delivered Kwality bag at the customer&apos;s door.
+            </Text>
+            {photoProof ? (
+              <Image
+                source={{ uri: photoProof.uri }}
+                style={styles.photoPreview}
+                resizeMode="cover"
+              />
+            ) : null}
+            <View style={styles.photoActionsRow}>
+              <TouchableOpacity
+                disabled={mutating}
+                onPress={() =>
+                  photoProof ? void openCameraForProof(photoProof.order) : undefined
+                }
+                style={styles.photoRetakeBtn}
+              >
+                <Text style={styles.photoRetakeText}>Retake</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={mutating}
+                onPress={() => void submitPhotoCompletion()}
+                style={styles.photoConfirmBtn}
+              >
+                <Ionicons
+                  name="checkmark-done-circle"
+                  size={18}
+                  color={DRIVER_COLORS.white}
+                />
+                <Text style={styles.photoConfirmText}>
+                  {mutating ? "Completing..." : "Complete Order"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity
+              onPress={() => setPhotoProof(null)}
+              style={styles.photoCancelLink}
+            >
+              <Text style={styles.photoCancelText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Full-Screen In-App Turn-by-Turn Navigation (strictly inside Kwality Driver app) */}
+      {navOrder && navBranch && activeNav ? (
+        <InAppNavigationModal
+          visible={Boolean(activeNav)}
+          mode={activeNav.mode}
+          orderNumber={navOrder.orderNumber}
+          destinationTitle={
+            activeNav.mode === "DROPOFF"
+              ? navOrder.customerName
+              : navBranch.shortName
+          }
+          destinationAddress={
+            activeNav.mode === "DROPOFF"
+              ? navOrder.deliveryAddress || "Bakersfield, CA"
+              : `${navBranch.address}, ${navBranch.cityStateZip}`
+          }
+          destinationCoords={
+            activeNav.mode === "DROPOFF"
+              ? {
+                  latitude:
+                    typeof navOrder.deliveryLat === "number"
+                      ? navOrder.deliveryLat
+                      : navBranch.lat + 0.012,
+                  longitude:
+                    typeof navOrder.deliveryLng === "number"
+                      ? navOrder.deliveryLng
+                      : navBranch.lng - 0.012,
+                }
+              : { latitude: navBranch.lat, longitude: navBranch.lng }
+          }
+          branchCoords={{ latitude: navBranch.lat, longitude: navBranch.lng }}
+          driverCoords={driverCoords}
+          isDevPreview={isDevPreview}
+          mutating={mutating}
+          onClose={() => setActiveNav(null)}
+          onPrimaryAction={() => {
+            if (activeNav.mode === "PICKUP") {
+              void handleAdvance(navOrder);
+            } else {
+              setActiveNav(null);
+              void openCameraForProof(navOrder);
+            }
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -650,8 +932,153 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderWidth: 1,
     borderColor: DRIVER_COLORS.border,
-    height: 190,
+    height: 195,
     backgroundColor: DRIVER_COLORS.cream,
+  },
+  mapCardLarge: {
+    height: 290,
+    borderColor: DRIVER_COLORS.emerald,
+    borderWidth: 1.5,
+  },
+  mapOverlayBadge: {
+    position: "absolute",
+    top: 10,
+    left: 10,
+    right: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(61, 7, 13, 0.9)",
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    alignSelf: "flex-start",
+  },
+  mapOverlayText: {
+    color: DRIVER_COLORS.white,
+    fontSize: 11.5,
+    fontWeight: "800",
+  },
+  fullNavOverlayBtn: {
+    position: "absolute",
+    bottom: 10,
+    right: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderRadius: 999,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    shadowColor: "#000",
+    shadowOpacity: 0.25,
+    shadowRadius: 5,
+    elevation: 4,
+  },
+  fullNavOverlayText: {
+    color: DRIVER_COLORS.white,
+    fontSize: 11.5,
+    fontWeight: "900",
+  },
+  inAppNavBtnEmerald: {
+    backgroundColor: DRIVER_COLORS.emerald,
+    borderColor: DRIVER_COLORS.emerald,
+  },
+  inAppNavBtnRed: {
+    backgroundColor: DRIVER_COLORS.red,
+    borderColor: DRIVER_COLORS.red,
+  },
+  dropFocusCard: {
+    borderColor: DRIVER_COLORS.emerald,
+    borderWidth: 1.5,
+    backgroundColor: "#F0FDF4",
+  },
+  testBuzzBtn: {
+    marginTop: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: DRIVER_COLORS.border,
+    backgroundColor: DRIVER_COLORS.ivory,
+  },
+  testBuzzText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: DRIVER_COLORS.red,
+  },
+  photoModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(26, 6, 9, 0.72)",
+    justifyContent: "center",
+    padding: 18,
+  },
+  photoModalCard: {
+    backgroundColor: DRIVER_COLORS.white,
+    borderRadius: 22,
+    padding: 18,
+    gap: 12,
+  },
+  photoModalTitle: {
+    fontSize: 18,
+    fontWeight: "900",
+    color: DRIVER_COLORS.ink,
+  },
+  photoModalSub: {
+    fontSize: 12.5,
+    color: DRIVER_COLORS.muted,
+    lineHeight: 17,
+  },
+  photoPreview: {
+    width: "100%",
+    height: 240,
+    borderRadius: 14,
+    backgroundColor: DRIVER_COLORS.cream,
+  },
+  photoActionsRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  photoRetakeBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: DRIVER_COLORS.border,
+    backgroundColor: DRIVER_COLORS.ivory,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  photoRetakeText: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: DRIVER_COLORS.ink,
+  },
+  photoConfirmBtn: {
+    flex: 2,
+    height: 48,
+    borderRadius: 13,
+    backgroundColor: DRIVER_COLORS.emerald,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  photoConfirmText: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: DRIVER_COLORS.white,
+  },
+  photoCancelLink: {
+    alignItems: "center",
+    paddingVertical: 4,
+  },
+  photoCancelText: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: DRIVER_COLORS.muted,
   },
   mapView: {
     flex: 1,

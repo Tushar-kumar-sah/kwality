@@ -16,7 +16,12 @@ import type { Order, OrderStatus } from "@kwality/shared";
 import { OwnerHeader } from "../components/OwnerHeader";
 import { useOwnerApp } from "../context/OwnerAppContext";
 import { useResponsive } from "../hooks/useResponsive";
-import { getStatusMeta, OWNER_COLORS } from "../theme/ownerTheme";
+import {
+  BRANCH_BADGE_META,
+  getBranchBadgeMeta,
+  getStatusMeta,
+  OWNER_COLORS,
+} from "../theme/ownerTheme";
 
 const ORDER_STATUSES: OrderStatus[] = [
   "PAID",
@@ -34,8 +39,16 @@ const ORDER_STATUSES: OrderStatus[] = [
 type StageFilter = "ACTIVE" | "ALL" | "PAID" | "PREPARING" | "READY" | "COMPLETED";
 
 export function OrdersScreen() {
-  const { db, filteredOrders, syncing, mutating, refreshState, mutate } =
-    useOwnerApp();
+  const {
+    db,
+    branchFilter,
+    setBranchFilter,
+    filteredOrders,
+    syncing,
+    mutating,
+    refreshState,
+    mutate,
+  } = useOwnerApp();
   const { horizontalPadding, maxContainerWidth, insets } = useResponsive();
 
   const [query, setQuery] = useState("");
@@ -103,6 +116,9 @@ export function OrdersScreen() {
   };
 
   const drivers = db?.drivers ?? [];
+  const allOrders = db?.orders ?? [];
+  const calCount = allOrders.filter((o) => o.branchId === "california-ave").length;
+  const panCount = allOrders.filter((o) => o.branchId === "panama-ln").length;
 
   return (
     <View style={styles.root}>
@@ -115,6 +131,70 @@ export function OrdersScreen() {
         ]}
       >
         <View style={[styles.controlsInner, { maxWidth: maxContainerWidth }]}>
+          {/* 2-Shop Order Count Switcher */}
+          <View style={styles.shopSwitchRow}>
+            <TouchableOpacity
+              onPress={() => setBranchFilter("ALL")}
+              activeOpacity={0.85}
+              style={[
+                styles.shopSwitchBtn,
+                branchFilter === "ALL" && styles.shopSwitchBtnAllActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.shopSwitchText,
+                  branchFilter === "ALL" && styles.shopSwitchTextAllActive,
+                ]}
+                numberOfLines={1}
+              >
+                All ({allOrders.length})
+              </Text>
+            </TouchableOpacity>
+
+            {(
+              [
+                {
+                  meta: BRANCH_BADGE_META["california-ave"],
+                  count: calCount,
+                },
+                {
+                  meta: BRANCH_BADGE_META["panama-ln"],
+                  count: panCount,
+                },
+              ] as const
+            ).map(({ meta, count }) => {
+              const active = branchFilter === meta.id;
+              return (
+                <TouchableOpacity
+                  key={meta.id}
+                  onPress={() => setBranchFilter(meta.id)}
+                  activeOpacity={0.85}
+                  style={[
+                    styles.shopSwitchBtn,
+                    {
+                      backgroundColor: active ? meta.bg : OWNER_COLORS.white,
+                      borderColor: active ? meta.accent : OWNER_COLORS.border,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[styles.shopDot, { backgroundColor: meta.accent }]}
+                  />
+                  <Text
+                    style={[
+                      styles.shopSwitchText,
+                      { color: active ? meta.text : OWNER_COLORS.ink },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {meta.shortLabel} ({count})
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
           <View style={styles.searchBar}>
             <Ionicons name="search" size={16} color={OWNER_COLORS.muted} />
             <TextInput
@@ -223,6 +303,7 @@ export function OrdersScreen() {
         }
         renderItem={({ item }) => {
           const meta = getStatusMeta(item.status);
+          const branchMeta = getBranchBadgeMeta(item.branchId);
           return (
             <TouchableOpacity
               activeOpacity={0.85}
@@ -234,13 +315,35 @@ export function OrdersScreen() {
                   <Text style={styles.orderTitle} numberOfLines={1}>
                     #{item.orderNumber} — {item.customerName}
                   </Text>
-                  <Text style={styles.orderSub} numberOfLines={1}>
-                    {item.orderType} •{" "}
-                    {item.branchId === "california-ave"
-                      ? "Cal Ave"
-                      : "Panama Ln"}{" "}
-                    • {item.customerPhone}
-                  </Text>
+                  <View style={styles.orderMetaRow}>
+                    <View
+                      style={[
+                        styles.shopPill,
+                        {
+                          backgroundColor: branchMeta.bg,
+                          borderColor: branchMeta.border,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name="location"
+                        size={10}
+                        color={branchMeta.text}
+                      />
+                      <Text
+                        style={[
+                          styles.shopPillText,
+                          { color: branchMeta.text },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {branchMeta.label}
+                      </Text>
+                    </View>
+                    <Text style={styles.orderSubInline} numberOfLines={1}>
+                      {item.orderType} • {item.customerPhone}
+                    </Text>
+                  </View>
                 </View>
                 <View style={[styles.badge, { backgroundColor: meta.bg }]}>
                   <Text
@@ -310,12 +413,43 @@ export function OrdersScreen() {
                 </View>
 
                 <View style={styles.detailBox}>
-                  <Text style={styles.detailRow}>
-                    <Text style={styles.bold}>Branch: </Text>
-                    {selectedOrder.branchId === "california-ave"
-                      ? "California Avenue"
-                      : "Panama Lane"}
-                  </Text>
+                  <View style={styles.detailBranchRow}>
+                    <Text style={styles.detailRow}>
+                      <Text style={styles.bold}>Shop: </Text>
+                    </Text>
+                    <View
+                      style={[
+                        styles.shopPill,
+                        {
+                          backgroundColor: getBranchBadgeMeta(
+                            selectedOrder.branchId
+                          ).bg,
+                          borderColor: getBranchBadgeMeta(
+                            selectedOrder.branchId
+                          ).border,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name="location"
+                        size={10}
+                        color={
+                          getBranchBadgeMeta(selectedOrder.branchId).text
+                        }
+                      />
+                      <Text
+                        style={[
+                          styles.shopPillText,
+                          {
+                            color: getBranchBadgeMeta(selectedOrder.branchId)
+                              .text,
+                          },
+                        ]}
+                      >
+                        {getBranchBadgeMeta(selectedOrder.branchId).label}
+                      </Text>
+                    </View>
+                  </View>
                   <Text style={styles.detailRow}>
                     <Text style={styles.bold}>Type: </Text>
                     {selectedOrder.orderType} • Scheduled:{" "}
@@ -464,6 +598,74 @@ const styles = StyleSheet.create({
     width: "100%",
     alignSelf: "center",
     gap: 10,
+  },
+  shopSwitchRow: {
+    flexDirection: "row",
+    gap: 7,
+  },
+  shopSwitchBtn: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 36,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: OWNER_COLORS.border,
+    backgroundColor: OWNER_COLORS.white,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 6,
+    gap: 5,
+  },
+  shopSwitchBtnAllActive: {
+    backgroundColor: OWNER_COLORS.burgundyDark,
+    borderColor: OWNER_COLORS.burgundyDark,
+  },
+  shopSwitchText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: OWNER_COLORS.ink,
+    flexShrink: 1,
+  },
+  shopSwitchTextAllActive: {
+    color: OWNER_COLORS.champagne,
+  },
+  shopDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    flexShrink: 0,
+  },
+  orderMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 4,
+  },
+  shopPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    flexShrink: 0,
+  },
+  shopPillText: {
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  orderSubInline: {
+    fontSize: 11,
+    color: OWNER_COLORS.muted,
+    flexShrink: 1,
+  },
+  detailBranchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
   searchBar: {
     flexDirection: "row",

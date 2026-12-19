@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { prisma } from "@kwality/shared/prisma";
 import { getStripeClient } from "@/lib/stripe";
-import { notifyCustomerOrder, notifyOwners } from "@/lib/pushNotifications";
+import {
+  notifyAllDrivers,
+  notifyCustomerOrder,
+  notifyOwners,
+} from "@/lib/pushNotifications";
 import { broadcastOrderUpdate } from "@/lib/realtimeBroadcast";
 
 export const dynamic = "force-dynamic";
@@ -71,11 +75,18 @@ export async function POST(req: NextRequest) {
             },
           });
           if (newlyPaid) {
-            await Promise.all([
+            const pickupLabel =
+              order.branchId === "california-ave"
+                ? "California Ave (5625 California Ave)"
+                : "Panama Lane (3541 Panama Ln)";
+            const dropLabel = order.deliveryAddress || "Bakersfield, CA";
+            const tasks: Array<Promise<unknown>> = [
               notifyOwners(
                 `New Paid Order #${order.orderNumber}`,
-                `${order.orderType} • $${order.total.toFixed(2)} — ${order.customerName}`,
-                { type: "ORDER_PAID", orderNumber: order.orderNumber }
+                `${order.orderType} • $${order.total.toFixed(2)} — ${order.customerName} (${
+                  order.branchId === "california-ave" ? "Cal Ave" : "Panama Ln"
+                })`,
+                { type: "ORDER_PAID", orderNumber: order.orderNumber, branchId: order.branchId }
               ),
               notifyCustomerOrder(
                 order.orderNumber,
@@ -91,7 +102,24 @@ export async function POST(req: NextRequest) {
                 branchId: order.branchId,
                 includeDriversQueue: order.orderType === "DELIVERY",
               }),
-            ]);
+            ];
+            if (order.orderType === "DELIVERY") {
+              tasks.push(
+                notifyAllDrivers(
+                  `New Delivery #${order.orderNumber}`,
+                  `Pickup: ${pickupLabel}\nDrop: ${dropLabel}`,
+                  {
+                    type: "NEW_DELIVERY_ORDER",
+                    orderId: order.id,
+                    orderNumber: order.orderNumber,
+                    branchId: order.branchId,
+                    pickupAddress: pickupLabel,
+                    dropAddress: dropLabel,
+                  }
+                )
+              );
+            }
+            await Promise.all(tasks);
           }
         }
       }

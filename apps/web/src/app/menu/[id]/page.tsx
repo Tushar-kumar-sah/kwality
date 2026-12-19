@@ -4,6 +4,7 @@ import React, { useState, use } from "react";
 import Link from "next/link";
 import { ArrowLeft, Plus, Minus, Heart, Flame, ShoppingBag, Check } from "lucide-react";
 import { INITIAL_DB, type SpiceLevel } from "@kwality/shared";
+import { MenuDishImage } from "@/components/MenuDishImage";
 import { useCart } from "@/context/CartContext";
 
 const SPICE_LEVELS: SpiceLevel[] = ["Mild", "Medium", "Hot", "Extra Hot"];
@@ -81,9 +82,10 @@ export default function DishDetailPage({
 
       <div className="rounded-3xl bg-white border border-[#E7DAC8] shadow-md overflow-hidden grid grid-cols-1 md:grid-cols-2">
         <div className="relative w-full aspect-[5/4] md:aspect-auto md:min-h-[360px] flex items-center justify-center bg-[#FAF6F0]">
-          <img
+          <MenuDishImage
             src={item.image}
             alt={item.name}
+            eager
             className="w-full h-full max-h-[440px] object-contain animate-dish-detail-photo"
           />
           <button

@@ -48,3 +48,46 @@ export function getStatusMeta(status: string) {
     }
   );
 }
+
+export interface BranchBadgeMeta {
+  id: "california-ave" | "panama-ln";
+  label: string;
+  shortLabel: string;
+  address: string;
+  bg: string;
+  text: string;
+  border: string;
+  accent: string;
+}
+
+export const BRANCH_BADGE_META: Record<
+  "california-ave" | "panama-ln",
+  BranchBadgeMeta
+> = {
+  "california-ave": {
+    id: "california-ave",
+    label: "California Ave",
+    shortLabel: "California",
+    address: "5625 California Ave",
+    bg: "#FEE2E2",
+    text: "#A81820",
+    border: "#FECACA",
+    accent: "#A81820",
+  },
+  "panama-ln": {
+    id: "panama-ln",
+    label: "Panama Lane",
+    shortLabel: "Panama",
+    address: "3541 Panama Ln",
+    bg: "#E0F2FE",
+    text: "#0369A1",
+    border: "#BAE6FD",
+    accent: "#0369A1",
+  },
+};
+
+export function getBranchBadgeMeta(branchId: string): BranchBadgeMeta {
+  return branchId === "california-ave"
+    ? BRANCH_BADGE_META["california-ave"]
+    : BRANCH_BADGE_META["panama-ln"];
+}

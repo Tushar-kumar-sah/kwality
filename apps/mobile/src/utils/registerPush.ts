@@ -24,9 +24,44 @@ export async function registerCustomerPushToken(
     }
     if (finalStatus !== "granted") return false;
 
-    const tokenResp = await Notifications.getExpoPushTokenAsync();
-    const expoPushToken = tokenResp?.data;
-    if (!expoPushToken) return false;
+    if (Platform.OS === "android") {
+      try {
+        await Notifications.setNotificationChannelAsync("kwality-customer-orders", {
+          name: "Kwality Order Updates",
+          importance: Notifications.AndroidImportance.HIGH,
+          sound: "default",
+          enableVibrate: true,
+        });
+      } catch {
+        // ignore
+      }
+    }
+
+    // 1. Prefer direct Firebase Cloud Messaging (FCM) device token on Android native builds
+    let fcmToken: string | undefined;
+    let expoPushToken: string | undefined;
+
+    if (Platform.OS === "android") {
+      try {
+        const deviceToken = await Notifications.getDevicePushTokenAsync();
+        if (typeof deviceToken?.data === "string" && deviceToken.data.length >= 20) {
+          fcmToken = deviceToken.data;
+        }
+      } catch {
+        // Fallback below if running inside Expo Go without google-services.json
+      }
+    }
+
+    if (!fcmToken) {
+      try {
+        const tokenResp = await Notifications.getExpoPushTokenAsync();
+        expoPushToken = tokenResp?.data;
+      } catch {
+        // ignore
+      }
+    }
+
+    if (!fcmToken && !expoPushToken) return false;
 
     const res = await fetch(`${apiBaseUrl}/api/push/register`, {
       method: "POST",
@@ -34,7 +69,8 @@ export async function registerCustomerPushToken(
       body: JSON.stringify({
         role: "CUSTOMER",
         targetId: orderNumber.trim().toUpperCase(),
-        expoPushToken,
+        ...(fcmToken ? { fcmToken } : {}),
+        ...(expoPushToken ? { expoPushToken } : {}),
         platform: Platform.OS,
       }),
     });

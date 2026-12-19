@@ -2,10 +2,14 @@ import React from "react";
 import { ActivityIndicator, Image, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { NavigationContainer } from "@react-navigation/native";
+import {
+  createNavigationContainerRef,
+  NavigationContainer,
+} from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
+import { DriverOrderAlertModal } from "./src/components/DriverOrderAlertModal";
 import { DriverAppProvider, useDriverApp } from "./src/context/DriverAppContext";
 import { ActiveDeliveryScreen } from "./src/screens/ActiveDeliveryScreen";
 import { DeliveryQueueScreen } from "./src/screens/DeliveryQueueScreen";
@@ -20,6 +24,7 @@ import type {
 
 const Tab = createBottomTabNavigator<DriverTabParamList>();
 const Stack = createNativeStackNavigator<DriverStackParamList>();
+const navRef = createNavigationContainerRef<DriverStackParamList>();
 
 function DriverTabs() {
   const { state } = useDriverApp();
@@ -112,10 +117,17 @@ function DriverRoot() {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navRef}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Tabs" component={DriverTabs} />
       </Stack.Navigator>
+      <DriverOrderAlertModal
+        onOpenActiveRun={() => {
+          if (navRef.isReady()) {
+            navRef.navigate("Tabs", { screen: "ActiveRun" } as never);
+          }
+        }}
+      />
     </NavigationContainer>
   );
 }

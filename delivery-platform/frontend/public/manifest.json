@@ -1,0 +1,18 @@
+{
+  "name": "Kwality Rider — Bakersfield Delivery Partner",
+  "short_name": "Kwality Rider",
+  "description": "Delivery partner app for Kwality Indian Cuisine & Ice Cream (California Ave & Panama Ln, Bakersfield, CA).",
+  "start_url": "/home",
+  "display": "standalone",
+  "background_color": "#FAF3E8",
+  "theme_color": "#5B0E14",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

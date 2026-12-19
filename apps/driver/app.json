@@ -13,7 +13,13 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.kwality.bakersfield.driver"
+      "bundleIdentifier": "com.kwality.bakersfield.driver",
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Kwality Driver uses your camera to capture proof-of-delivery photos at drop-off.",
+        "NSPhotoLibraryUsageDescription": "Kwality Driver allows selecting a drop-off proof photo when needed.",
+        "NSLocationWhenInUseUsageDescription": "Kwality Driver uses your location to display the live delivery route to the customer drop-off."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -23,6 +29,13 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "package": "com.kwality.bakersfield.driver",
+      "googleServicesFile": "./google-services.json",
+      "permissions": [
+        "VIBRATE",
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {

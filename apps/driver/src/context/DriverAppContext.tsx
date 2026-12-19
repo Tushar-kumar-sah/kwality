@@ -10,6 +10,7 @@ import React, {
 import { NativeModules, Platform, TurboModuleRegistry } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
+import * as Notifications from "expo-notifications";
 import {
   INITIAL_DB,
   KWALITY_TOPICS,
@@ -21,7 +22,10 @@ import {
   type OrderItem,
   type OrderStatus,
 } from "@kwality/shared";
-import { registerDriverPushToken } from "../utils/registerPush";
+import {
+  registerDriverPushToken,
+  triggerDriverOrderBuzz,
+} from "../utils/registerPush";
 
 export type DriverAuthStatus = "booting" | "unauthenticated" | "authenticated";
 export type ServerPreset = "production" | "local" | "custom";
@@ -50,8 +54,24 @@ export interface DriverScopedOrder {
   driverId?: string;
   driverName?: string;
   notes?: string;
+  pickedUpAt?: string;
+  deliveredAt?: string;
+  deliveryPhotoUrl?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface DriverOrderAlert {
+  orderId: string;
+  orderNumber: string;
+  branchName: string;
+  pickupAddress: string;
+  customerName: string;
+  dropAddress: string;
+  total: number;
+  deliveryFee: number;
+  itemCount: number;
+  kind: "NEW_ORDER" | "ASSIGNED";
 }
 
 export interface DriverScopedState {
@@ -98,6 +118,12 @@ function buildInitialDevPreviewState(): DriverScopedState {
     customerPhone: o.customerPhone,
     orderType: o.orderType,
     deliveryAddress: o.deliveryAddress ?? null,
+    deliveryLat:
+      o.deliveryLat ??
+      (o.branchId === "california-ave" ? 35.3541 : 35.2862),
+    deliveryLng:
+      o.deliveryLng ??
+      (o.branchId === "california-ave" ? -119.0762 : -119.0548),
     scheduledTime: o.scheduledTime,
     items: o.items,
     subtotal: o.subtotal,
@@ -174,13 +200,16 @@ interface DriverAppContextValue {
   setServerConfig: (preset: ServerPreset, customUrl?: string) => Promise<void>;
   state: DriverScopedState | null;
   driver: Driver | null;
-  driverCoords: { lat: number; lng: number } | null;
+  driverCoords: { lat: number; lng: number; heading?: number } | null;
   syncing: boolean;
   mutating: boolean;
   realtimeStatus: KwalityRealtimeStatus;
   lastSyncedAt: string | null;
   lastError: string | null;
   clearError: () => void;
+  incomingAlert: DriverOrderAlert | null;
+  dismissIncomingAlert: () => void;
+  triggerTestBuzzAlert: () => void;
   enterDevPreview: () => void;
   signIn: (
     identifier: string,
@@ -211,16 +240,121 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
     envDefault || PRODUCTION_API_URL
   );
   const [state, setState] = useState<DriverScopedState | null>(null);
-  const [driverCoords, setDriverCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [driverCoords, setDriverCoords] = useState<{
+    lat: number;
+    lng: number;
+    heading?: number;
+  } | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [mutating, setMutating] = useState(false);
   const [realtimeStatus, setRealtimeStatus] =
     useState<KwalityRealtimeStatus>("disconnected");
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
+  const [incomingAlert, setIncomingAlert] = useState<DriverOrderAlert | null>(null);
 
   const tokenRef = useRef<string | null>(null);
   tokenRef.current = token;
+  const seededOrdersRef = useRef(false);
+  const seenQueueIdsRef = useRef<Set<string>>(new Set());
+  const seenAssignedIdsRef = useRef<Set<string>>(new Set());
+
+  const alertFromOrder = useCallback(
+    (
+      ord: DriverScopedOrder,
+      branches: Branch[],
+      kind: "NEW_ORDER" | "ASSIGNED"
+    ): DriverOrderAlert => {
+      const branch = branches.find((b) => b.id === ord.branchId);
+      return {
+        orderId: ord.id,
+        orderNumber: ord.orderNumber,
+        branchName: branch?.shortName || (ord.branchId === "california-ave" ? "California Ave" : "Panama Lane"),
+        pickupAddress: branch
+          ? `${branch.address}, ${branch.cityStateZip}`
+          : ord.branchId === "california-ave"
+          ? "5625 California Ave, Suite 200, Bakersfield, CA 93309"
+          : "3541 Panama Ln #100, Bakersfield, CA 93313",
+        customerName: ord.customerName,
+        dropAddress: ord.deliveryAddress || "Bakersfield, CA",
+        total: ord.total,
+        deliveryFee: ord.deliveryFee,
+        itemCount: ord.items.reduce((sum, it) => sum + (it.quantity || 1), 0),
+        kind,
+      };
+    },
+    []
+  );
+
+  const inspectIncomingOrders = useCallback(
+    (next: DriverScopedState) => {
+      if (!seededOrdersRef.current) {
+        seededOrdersRef.current = true;
+        seenQueueIdsRef.current = new Set(next.openQueueOrders.map((o) => o.id));
+        seenAssignedIdsRef.current = new Set(next.assignedOrders.map((o) => o.id));
+        return;
+      }
+
+      const newAssigned = next.assignedOrders.find(
+        (o) => !seenAssignedIdsRef.current.has(o.id)
+      );
+      const newQueue =
+        next.driver.status !== "OFFLINE"
+          ? next.openQueueOrders.find((o) => !seenQueueIdsRef.current.has(o.id))
+          : undefined;
+
+      seenQueueIdsRef.current = new Set(next.openQueueOrders.map((o) => o.id));
+      seenAssignedIdsRef.current = new Set(next.assignedOrders.map((o) => o.id));
+
+      const target = newAssigned || newQueue;
+      if (!target) return;
+
+      const kind: "NEW_ORDER" | "ASSIGNED" = newAssigned ? "ASSIGNED" : "NEW_ORDER";
+      const alert = alertFromOrder(target, next.branches, kind);
+      setIncomingAlert(alert);
+      void triggerDriverOrderBuzz({
+        title:
+          kind === "ASSIGNED"
+            ? `Assigned Delivery #${alert.orderNumber}`
+            : `New Delivery #${alert.orderNumber}`,
+        body: `Pickup: ${alert.pickupAddress}\nDrop: ${alert.dropAddress}`,
+        data: { orderId: alert.orderId, orderNumber: alert.orderNumber },
+      });
+    },
+    [alertFromOrder]
+  );
+
+  const dismissIncomingAlert = useCallback(() => setIncomingAlert(null), []);
+
+  const triggerTestBuzzAlert = useCallback(() => {
+    const sampleOrder =
+      state?.openQueueOrders[0] || state?.assignedOrders[0] || null;
+    const branches = state?.branches ?? INITIAL_DB.branches;
+    const alert: DriverOrderAlert = sampleOrder
+      ? alertFromOrder(
+          sampleOrder,
+          branches,
+          state?.assignedOrders[0]?.id === sampleOrder.id ? "ASSIGNED" : "NEW_ORDER"
+        )
+      : {
+          orderId: "dev-buzz-sample",
+          orderNumber: "KW-DEMO-1",
+          branchName: "California Ave",
+          pickupAddress: "5625 California Ave, Suite 200, Bakersfield, CA 93309",
+          customerName: "Bakersfield Guest",
+          dropAddress: "5800 Stockdale Hwy, Bakersfield, CA 93309",
+          total: 34.5,
+          deliveryFee: 3.99,
+          itemCount: 3,
+          kind: "NEW_ORDER",
+        };
+    setIncomingAlert(alert);
+    void triggerDriverOrderBuzz({
+      title: `New Delivery #${alert.orderNumber}`,
+      body: `Pickup: ${alert.pickupAddress}\nDrop: ${alert.dropAddress}`,
+      data: { orderId: alert.orderId, orderNumber: alert.orderNumber },
+    });
+  }, [alertFromOrder, state]);
 
   const apiBaseUrl = useMemo(() => {
     if (serverPreset === "production") return PRODUCTION_API_URL;
@@ -292,6 +426,7 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
           return false;
         }
         const data = (await res.json()) as DriverScopedState;
+        inspectIncomingOrders(data);
         setState(data);
         setLastSyncedAt(
           new Date().toLocaleTimeString([], {
@@ -308,7 +443,7 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
         if (!quiet) setSyncing(false);
       }
     },
-    [invalidateSession]
+    [inspectIncomingOrders, invalidateSession]
   );
 
   // Restore saved driver session on startup
@@ -442,52 +577,83 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [apiBaseUrl, fetchDriverState, isDevPreview, state?.driver.id, status, token]);
 
-  // Register Expo Push token when authenticated against live server
+  // Register Expo Push token & reinforce buzz vibration when foreground pushes arrive
   useEffect(() => {
     if (status !== "authenticated" || isDevPreview || !token) return;
     void registerDriverPushToken(apiBaseUrl, buildDriverHeaders(token));
-  }, [apiBaseUrl, isDevPreview, status, token]);
 
-  // Stream live GPS coordinates every 12s while shift is Online / Busy
+    const sub = Notifications.addNotificationReceivedListener(() => {
+      if (tokenRef.current) {
+        void fetchDriverState(tokenRef.current, apiBaseUrl, true);
+      }
+    });
+    return () => sub.remove();
+  }, [apiBaseUrl, fetchDriverState, isDevPreview, status, token]);
+
+  // Continuous GPS + heading watcher for smooth in-app turn-by-turn navigation;
+  // server location POSTs are throttled to every 10s while online/busy.
   useEffect(() => {
     if (status !== "authenticated" || Platform.OS === "web") return;
     if (state?.driver.status === "OFFLINE") return;
 
     let cancelled = false;
-    const sendPing = async () => {
-      try {
-        const perm = await Location.requestForegroundPermissionsAsync();
-        if (perm.status !== "granted" || cancelled) return;
-        const pos = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
-        if (cancelled) return;
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        setDriverCoords({ lat, lng });
+    let lastUploadAt = 0;
+    let watchSub: Location.LocationSubscription | null = null;
 
-        if (!isDevPreview && tokenRef.current) {
-          await fetch(`${apiBaseUrl}/api/driver/location`, {
-            method: "POST",
-            credentials: "include",
-            headers: buildDriverHeaders(tokenRef.current, {
-              "Content-Type": "application/json",
-            }),
-            body: JSON.stringify({ lat, lng }),
-          });
-        }
-      } catch {
-        // ignore transient GPS errors
+    const handleCoords = (pos: Location.LocationObject) => {
+      if (cancelled) return;
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      const heading =
+        typeof pos.coords.heading === "number" && pos.coords.heading >= 0
+          ? pos.coords.heading
+          : undefined;
+      setDriverCoords({ lat, lng, heading });
+
+      const now = Date.now();
+      if (
+        !isDevPreview &&
+        tokenRef.current &&
+        now - lastUploadAt >= 10000
+      ) {
+        lastUploadAt = now;
+        void fetch(`${apiBaseUrl}/api/driver/location`, {
+          method: "POST",
+          credentials: "include",
+          headers: buildDriverHeaders(tokenRef.current, {
+            "Content-Type": "application/json",
+          }),
+          body: JSON.stringify({ lat, lng }),
+        }).catch(() => {});
       }
     };
 
-    void sendPing();
-    const timer = setInterval(() => {
-      void sendPing();
-    }, 12000);
+    (async () => {
+      try {
+        const perm = await Location.requestForegroundPermissionsAsync();
+        if (perm.status !== "granted" || cancelled) return;
+
+        const initial = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.High,
+        });
+        handleCoords(initial);
+
+        watchSub = await Location.watchPositionAsync(
+          {
+            accuracy: Location.Accuracy.BestForNavigation,
+            timeInterval: 2500,
+            distanceInterval: 6,
+          },
+          handleCoords
+        );
+      } catch {
+        // ignore transient GPS errors
+      }
+    })();
+
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      watchSub?.remove();
     };
   }, [apiBaseUrl, isDevPreview, state?.driver.status, status]);
 
@@ -735,6 +901,9 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
       lastSyncedAt,
       lastError,
       clearError: () => setLastError(null),
+      incomingAlert,
+      dismissIncomingAlert,
+      triggerTestBuzzAlert,
       enterDevPreview,
       signIn,
       signOut,
@@ -755,6 +924,9 @@ export function DriverAppProvider({ children }: { children: React.ReactNode }) {
       realtimeStatus,
       lastSyncedAt,
       lastError,
+      incomingAlert,
+      dismissIncomingAlert,
+      triggerTestBuzzAlert,
       enterDevPreview,
       signIn,
       signOut,

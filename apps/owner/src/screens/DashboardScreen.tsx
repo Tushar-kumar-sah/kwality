@@ -11,13 +11,35 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
-import type { OrderStatus } from "@kwality/shared";
+import type { BranchId, OrderStatus } from "@kwality/shared";
 import { resolveMedia } from "../assets/mediaMap";
 import { OwnerHeader } from "../components/OwnerHeader";
 import { useOwnerApp } from "../context/OwnerAppContext";
 import { useResponsive } from "../hooks/useResponsive";
-import { getStatusMeta, OWNER_COLORS } from "../theme/ownerTheme";
+import {
+  BRANCH_BADGE_META,
+  getBranchBadgeMeta,
+  getStatusMeta,
+  OWNER_COLORS,
+} from "../theme/ownerTheme";
 import type { OwnerTabParamList } from "../types/navigation";
+
+const CLOSED_STATUSES: ReadonlySet<OrderStatus> = new Set([
+  "DELIVERED",
+  "COMPLETED",
+  "CANCELLED",
+  "REFUNDED",
+]);
+
+const EXCLUDED_SALES_STATUSES: ReadonlySet<OrderStatus> = new Set([
+  "CANCELLED",
+  "REFUNDED",
+]);
+
+const SHOP_ORDER: ReadonlyArray<"california-ave" | "panama-ln"> = [
+  "california-ave",
+  "panama-ln",
+];
 
 const NEXT_STEP_MAP: Partial<Record<OrderStatus, { next: OrderStatus; label: string }>> = {
   PAID: { next: "ACCEPTED", label: "Accept" },
@@ -31,6 +53,8 @@ const NEXT_STEP_MAP: Partial<Record<OrderStatus, { next: OrderStatus; label: str
 export function DashboardScreen() {
   const {
     db,
+    branchFilter,
+    setBranchFilter,
     filteredOrders,
     totalSales,
     activeOrderCount,
@@ -54,10 +78,50 @@ export function DashboardScreen() {
   const navigation =
     useNavigation<BottomTabNavigationProp<OwnerTabParamList>>();
 
+  const allOrders = db?.orders ?? [];
   const branches = db?.branches ?? [];
   const drivers = db?.drivers ?? [];
   const enquiries = db?.cateringEnquiries ?? [];
   const menuItems = db?.menuItems ?? [];
+
+  const totalAllOrders = allOrders.length;
+  const totalAllActive = allOrders.filter(
+    (o) => !CLOSED_STATUSES.has(o.status)
+  ).length;
+
+  const shopBreakdown = SHOP_ORDER.map((id) => {
+    const ordersForShop = allOrders.filter((o) => o.branchId === id);
+    const activeForShop = ordersForShop.filter(
+      (o) => !CLOSED_STATUSES.has(o.status)
+    ).length;
+    const salesForShop = ordersForShop
+      .filter((o) => !EXCLUDED_SALES_STATUSES.has(o.status))
+      .reduce((sum, o) => sum + o.total, 0);
+    return {
+      meta: BRANCH_BADGE_META[id],
+      count: ordersForShop.length,
+      activeCount: activeForShop,
+      sales: salesForShop,
+    };
+  });
+
+  const calSharePct =
+    totalAllOrders > 0
+      ? Math.round((shopBreakdown[0].count / totalAllOrders) * 100)
+      : 50;
+
+  const handleSelectShop = (id: BranchId | "ALL") => {
+    if (id === "ALL") {
+      setBranchFilter("ALL");
+      return;
+    }
+    setBranchFilter(branchFilter === id ? "ALL" : id);
+  };
+
+  const handleOpenShopOrders = (id: BranchId) => {
+    setBranchFilter(id);
+    navigation.navigate("Orders");
+  };
 
   const availableDrivers = drivers.filter((d) => d.status === "AVAILABLE").length;
   const newCatering = enquiries.filter((e) => e.status === "NEW").length;
@@ -84,6 +148,177 @@ export function DashboardScreen() {
         }
       >
         <View style={[styles.containerFrame, { maxWidth: maxContainerWidth }]}>
+          {/* Total Orders + 2-Location Shop Breakdown Card */}
+          <View style={styles.sectionCard}>
+            <View style={styles.shopCardHeader}>
+              <View style={styles.shopCardTitleCol}>
+                <Text style={styles.sectionTitle} numberOfLines={1}>
+                  Orders by Location
+                </Text>
+                <Text style={styles.shopCardSub} numberOfLines={1}>
+                  {totalAllOrders} total{" "}
+                  {totalAllOrders === 1 ? "order" : "orders"} • {totalAllActive}{" "}
+                  active across both shops
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => handleSelectShop("ALL")}
+                activeOpacity={0.85}
+                style={[
+                  styles.totalPill,
+                  branchFilter === "ALL" && styles.totalPillActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.totalPillText,
+                    branchFilter === "ALL" && styles.totalPillTextActive,
+                  ]}
+                  numberOfLines={1}
+                >
+                  All: {totalAllOrders}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.shopGrid}>
+              {shopBreakdown.map(({ meta, count, activeCount, sales }) => {
+                const selected = branchFilter === meta.id;
+                return (
+                  <TouchableOpacity
+                    key={meta.id}
+                    activeOpacity={0.86}
+                    onPress={() => handleSelectShop(meta.id)}
+                    style={[
+                      styles.shopTile,
+                      {
+                        borderColor: selected ? meta.accent : meta.border,
+                        backgroundColor: selected ? meta.bg : OWNER_COLORS.ivory,
+                      },
+                    ]}
+                  >
+                    <View style={styles.shopTileTop}>
+                      <View
+                        style={[
+                          styles.shopDot,
+                          { backgroundColor: meta.accent },
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.shopTileName,
+                          { color: selected ? meta.text : OWNER_COLORS.ink },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {isCompact ? meta.shortLabel : meta.label}
+                      </Text>
+                    </View>
+
+                    <View style={styles.shopTileCountRow}>
+                      <Text
+                        style={[
+                          styles.shopTileCount,
+                          isCompact && { fontSize: 22 },
+                          { color: meta.text },
+                        ]}
+                      >
+                        {count}
+                      </Text>
+                      <Text style={styles.shopTileCountUnit} numberOfLines={1}>
+                        {count === 1 ? "order" : "orders"}
+                      </Text>
+                    </View>
+
+                    <View style={styles.shopTileStats}>
+                      <View
+                        style={[
+                          styles.shopActivePill,
+                          {
+                            backgroundColor:
+                              activeCount > 0 ? OWNER_COLORS.white : OWNER_COLORS.sand,
+                            borderColor:
+                              activeCount > 0 ? meta.border : OWNER_COLORS.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.shopActiveText,
+                            {
+                              color:
+                                activeCount > 0 ? meta.text : OWNER_COLORS.muted,
+                            },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {activeCount} active
+                        </Text>
+                      </View>
+                      <Text style={styles.shopSalesText} numberOfLines={1}>
+                        ${sales.toFixed(0)}
+                      </Text>
+                    </View>
+
+                    <TouchableOpacity
+                      onPress={() => handleOpenShopOrders(meta.id)}
+                      activeOpacity={0.8}
+                      hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                      style={[
+                        styles.shopTileFoot,
+                        { borderTopColor: selected ? meta.border : OWNER_COLORS.border },
+                      ]}
+                    >
+                      <Text
+                        style={[styles.shopTileFootHint, { color: meta.text }]}
+                        numberOfLines={1}
+                      >
+                        {selected ? "Filtering ✓" : "Tap to filter"}
+                      </Text>
+                      <Text
+                        style={[styles.shopTileFootLink, { color: meta.accent }]}
+                        numberOfLines={1}
+                      >
+                        Orders →
+                      </Text>
+                    </TouchableOpacity>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {totalAllOrders > 0 ? (
+              <View style={styles.splitWrap}>
+                <View style={styles.splitTrack}>
+                  {shopBreakdown[0].count > 0 ? (
+                    <View
+                      style={{
+                        flex: shopBreakdown[0].count,
+                        backgroundColor: BRANCH_BADGE_META["california-ave"].accent,
+                      }}
+                    />
+                  ) : null}
+                  {shopBreakdown[1].count > 0 ? (
+                    <View
+                      style={{
+                        flex: shopBreakdown[1].count,
+                        backgroundColor: BRANCH_BADGE_META["panama-ln"].accent,
+                      }}
+                    />
+                  ) : null}
+                </View>
+                <View style={styles.splitLegendRow}>
+                  <Text style={styles.splitLegendText} numberOfLines={1}>
+                    California {calSharePct}%
+                  </Text>
+                  <Text style={styles.splitLegendText} numberOfLines={1}>
+                    Panama {100 - calSharePct}%
+                  </Text>
+                </View>
+              </View>
+            ) : null}
+          </View>
+
           {/* Responsive 2x2 (Phone) or 4x1 (Tablet) Executive KPI Grid */}
           <View style={[styles.kpiGrid, { gap: kpiGap }]}>
             <View
@@ -283,7 +518,32 @@ export function DashboardScreen() {
           {/* Incoming Orders Queue with 1-Tap Action */}
           <View style={styles.sectionCard}>
             <View style={styles.sectionHead}>
-              <Text style={styles.sectionTitle}>Live Incoming Orders</Text>
+              <View style={styles.incomingTitleRow}>
+                <Text style={styles.sectionTitle} numberOfLines={1}>
+                  Live Incoming Orders
+                </Text>
+                {branchFilter !== "ALL" ? (
+                  <View
+                    style={[
+                      styles.shopBadgePill,
+                      {
+                        backgroundColor: getBranchBadgeMeta(branchFilter).bg,
+                        borderColor: getBranchBadgeMeta(branchFilter).border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.shopBadgeText,
+                        { color: getBranchBadgeMeta(branchFilter).text },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {getBranchBadgeMeta(branchFilter).shortLabel}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
               <TouchableOpacity onPress={() => navigation.navigate("Orders")}>
                 <Text style={styles.linkText}>View All →</Text>
               </TouchableOpacity>
@@ -297,6 +557,7 @@ export function DashboardScreen() {
               <View style={styles.orderList}>
                 {filteredOrders.slice(0, 6).map((ord) => {
                   const meta = getStatusMeta(ord.status);
+                  const branchMeta = getBranchBadgeMeta(ord.branchId);
                   const nextAction = NEXT_STEP_MAP[ord.status];
 
                   return (
@@ -306,14 +567,36 @@ export function DashboardScreen() {
                           <Text style={styles.orderNumber} numberOfLines={1}>
                             #{ord.orderNumber} • {ord.customerName}
                           </Text>
-                          <Text style={styles.orderMeta} numberOfLines={1}>
-                            {ord.orderType} •{" "}
-                            {ord.branchId === "california-ave"
-                              ? "Cal Ave"
-                              : "Panama Ln"}{" "}
-                            • {ord.items.length} item(s) • $
-                            {ord.total.toFixed(2)}
-                          </Text>
+                          <View style={styles.orderBadgeMetaRow}>
+                            <View
+                              style={[
+                                styles.shopBadgePill,
+                                {
+                                  backgroundColor: branchMeta.bg,
+                                  borderColor: branchMeta.border,
+                                },
+                              ]}
+                            >
+                              <Ionicons
+                                name="location"
+                                size={10}
+                                color={branchMeta.text}
+                              />
+                              <Text
+                                style={[
+                                  styles.shopBadgeText,
+                                  { color: branchMeta.text },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {branchMeta.label}
+                              </Text>
+                            </View>
+                            <Text style={styles.orderMetaInline} numberOfLines={1}>
+                              {ord.orderType} • {ord.items.length} item(s) • $
+                              {ord.total.toFixed(2)}
+                            </Text>
+                          </View>
                         </View>
                         <View
                           style={[
@@ -421,6 +704,181 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     gap: 14,
   },
+  shopCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  shopCardTitleCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  shopCardSub: {
+    fontSize: 11.5,
+    color: OWNER_COLORS.muted,
+  },
+  totalPill: {
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    backgroundColor: OWNER_COLORS.cream,
+    borderWidth: 1,
+    borderColor: OWNER_COLORS.border,
+    flexShrink: 0,
+  },
+  totalPillActive: {
+    backgroundColor: OWNER_COLORS.burgundyDark,
+    borderColor: OWNER_COLORS.burgundyDark,
+  },
+  totalPillText: {
+    fontSize: 11.5,
+    fontWeight: "800",
+    color: OWNER_COLORS.ink,
+  },
+  totalPillTextActive: {
+    color: OWNER_COLORS.champagne,
+  },
+  shopGrid: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  shopTile: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: 15,
+    borderWidth: 1.5,
+    padding: 11,
+    gap: 8,
+  },
+  shopTileTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  shopDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    flexShrink: 0,
+  },
+  shopTileName: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 12.5,
+    fontWeight: "800",
+  },
+  shopTileCountRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 5,
+  },
+  shopTileCount: {
+    fontSize: 26,
+    fontWeight: "900",
+    lineHeight: 28,
+  },
+  shopTileCountUnit: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: OWNER_COLORS.muted,
+  },
+  shopTileStats: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
+  },
+  shopActivePill: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    flexShrink: 1,
+  },
+  shopActiveText: {
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  shopSalesText: {
+    fontSize: 11.5,
+    fontWeight: "800",
+    color: OWNER_COLORS.ink,
+    flexShrink: 0,
+  },
+  shopTileFoot: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderTopWidth: 1,
+    paddingTop: 7,
+    gap: 4,
+  },
+  shopTileFootHint: {
+    fontSize: 10,
+    fontWeight: "700",
+    flexShrink: 1,
+  },
+  shopTileFootLink: {
+    fontSize: 10.5,
+    fontWeight: "800",
+    flexShrink: 0,
+  },
+  splitWrap: {
+    gap: 4,
+  },
+  splitTrack: {
+    flexDirection: "row",
+    height: 6,
+    borderRadius: 999,
+    overflow: "hidden",
+    backgroundColor: OWNER_COLORS.sand,
+    gap: 2,
+  },
+  splitLegendRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  splitLegendText: {
+    fontSize: 10.5,
+    fontWeight: "700",
+    color: OWNER_COLORS.muted,
+  },
+  incomingTitleRow: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  orderBadgeMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 4,
+  },
+  shopBadgePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    flexShrink: 0,
+  },
+  shopBadgeText: {
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  orderMetaInline: {
+    fontSize: 11,
+    color: OWNER_COLORS.muted,
+    flexShrink: 1,
+  },
   kpiGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -491,10 +949,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sectionTitle: {
-    flex: 1,
     fontSize: 16,
     fontWeight: "800",
     color: OWNER_COLORS.ink,
+    flexShrink: 1,
   },
   linkText: {
     fontSize: 12,

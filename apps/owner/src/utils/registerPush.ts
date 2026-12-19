@@ -16,6 +16,17 @@ export async function registerOwnerPushToken(
 ): Promise<boolean> {
   if (Platform.OS === "web") return false;
   try {
+    if (Platform.OS === "android") {
+      await Notifications.setNotificationChannelAsync("kwality-owner-orders", {
+        name: "Kwality New Orders",
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 350, 150, 350],
+        enableVibrate: true,
+        sound: "default",
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      });
+    }
+
     const existing = await Notifications.getPermissionsAsync();
     let finalStatus = existing.status;
     if (finalStatus !== "granted") {
@@ -24,9 +35,31 @@ export async function registerOwnerPushToken(
     }
     if (finalStatus !== "granted") return false;
 
-    const tokenResp = await Notifications.getExpoPushTokenAsync();
-    const expoPushToken = tokenResp?.data;
-    if (!expoPushToken) return false;
+    // 1. Prefer direct Firebase Cloud Messaging (FCM) device token on Android native builds
+    let fcmToken: string | undefined;
+    let expoPushToken: string | undefined;
+
+    if (Platform.OS === "android") {
+      try {
+        const deviceToken = await Notifications.getDevicePushTokenAsync();
+        if (typeof deviceToken?.data === "string" && deviceToken.data.length >= 20) {
+          fcmToken = deviceToken.data;
+        }
+      } catch {
+        // Fallback below if running inside Expo Go without google-services.json
+      }
+    }
+
+    if (!fcmToken) {
+      try {
+        const tokenResp = await Notifications.getExpoPushTokenAsync();
+        expoPushToken = tokenResp?.data;
+      } catch {
+        // ignore
+      }
+    }
+
+    if (!fcmToken && !expoPushToken) return false;
 
     const res = await fetch(`${apiBaseUrl}/api/push/register`, {
       method: "POST",
@@ -34,7 +67,8 @@ export async function registerOwnerPushToken(
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
         role: "OWNER",
-        expoPushToken,
+        ...(fcmToken ? { fcmToken } : {}),
+        ...(expoPushToken ? { expoPushToken } : {}),
         platform: Platform.OS,
       }),
     });

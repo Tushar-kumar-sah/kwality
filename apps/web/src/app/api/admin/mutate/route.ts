@@ -201,13 +201,22 @@ export async function POST(req: NextRequest) {
 
       await prisma.$transaction(txOps);
 
+      const pickupLabel =
+        order.branchId === "california-ave"
+          ? "California Ave (5625 California Ave)"
+          : "Panama Lane (3541 Panama Ln)";
+      const dropLabel = order.deliveryAddress || "Bakersfield, CA";
       void notifyDriver(
         driver.id,
-        `New Assigned Run #${order.orderNumber}`,
-        `Pickup at ${
-          order.branchId === "california-ave" ? "Cal Ave" : "Panama Ln"
-        } → ${order.deliveryAddress || "Bakersfield"}`,
-        { type: "ASSIGN_DRIVER", orderId: order.id, orderNumber: order.orderNumber }
+        `Assigned Delivery #${order.orderNumber}`,
+        `Pickup: ${pickupLabel}\nDrop: ${dropLabel}`,
+        {
+          type: "ASSIGN_DRIVER",
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          pickupAddress: pickupLabel,
+          dropAddress: dropLabel,
+        }
       );
       await broadcastOrderUpdate({
         type: "DRIVER_ASSIGNED",

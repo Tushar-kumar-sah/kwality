@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, ChevronDown, Heart, Plus, Sparkles } from "lucide-react";
 import type { MenuItem } from "@kwality/shared";
+import { MenuDishImage } from "@/components/MenuDishImage";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { useCart } from "@/context/CartContext";
 
@@ -586,11 +587,11 @@ export function MenuEditorialSection({
                         onClick={() => handleItemClick(item.id)}
                         className="absolute inset-0 block"
                       >
-                        <img
+                        <MenuDishImage
                           src={item.image}
                           alt={item.name}
-                          loading={sectionIndex === 0 && idx < 4 ? "eager" : "lazy"}
-                          decoding="async"
+                          eager={sectionIndex === 0 && idx < 8}
+                          isDark={isDark}
                           className={`w-full h-full object-contain group-hover:scale-105 group-active:scale-105 transition-transform duration-500 ${
                             isClicked ? "scale-105" : ""
                           }`}
