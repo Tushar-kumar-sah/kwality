@@ -1,9 +1,17 @@
 import React from "react";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { Sparkles, ArrowRight } from "lucide-react";
-import { INITIAL_DB } from "@kwality/shared";
+import { INITIAL_DB, KWALITY_SITE_URL } from "@kwality/shared";
 import { DishCard } from "@/components/DishCard";
 import { ScrollReveal } from "@/components/ScrollReveal";
+
+export const metadata: Metadata = {
+  title: "Indian Ice Cream, Kulfi & Falooda | Kwality Bakersfield",
+  description:
+    "Explore handcrafted Rose Pistachio, Alphonso Mango, Malai Kulfi, Badshah Falooda, scoops, 16oz pints, and 32oz quarts at Kwality Bakersfield.",
+  alternates: { canonical: `${KWALITY_SITE_URL}/ice-cream` },
+};
 
 export default function IceCreamPage() {
   const dessertItems = INITIAL_DB.menuItems.filter(

@@ -33,6 +33,7 @@ export interface CartEntry {
 export interface PendingCheckout {
   orderNumber: string;
   sessionId?: string;
+  trackingToken?: string;
   url: string;
 }
 
@@ -96,10 +97,10 @@ export function MobileAppProvider({
     "shahi-paneer",
     "badshah-falooda",
   ]);
-  const [lastOrderNumber, setLastOrderNumber] = useState<string>("KW1084");
+  const [lastOrderNumber, setLastOrderNumber] = useState<string>("");
   const [pendingCheckout, setPendingCheckout] =
     useState<PendingCheckout | null>(null);
-  const [localOrders, setLocalOrders] = useState<Order[]>(INITIAL_DB.orders);
+  const [localOrders, setLocalOrders] = useState<Order[]>([]);
   const [isChatOpen, setChatOpen] = useState(false);
 
   const refreshMenu = useCallback(async () => {

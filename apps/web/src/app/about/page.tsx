@@ -1,9 +1,18 @@
 import React from "react";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { Award, Heart, Sparkles } from "lucide-react";
+import { KWALITY_SITE_URL } from "@kwality/shared";
 import { AboutHero } from "@/components/AboutHero";
 import { AboutGalleryShowcase } from "@/components/AboutGalleryShowcase";
 import { ScrollReveal } from "@/components/ScrollReveal";
+
+export const metadata: Metadata = {
+  title: "About Us | Kwality Indian Cuisine & Ice Cream — Bakersfield, CA",
+  description:
+    "Discover the story, heritage recipes, and artisanal creamery behind Kwality Indian Cuisine & Ice Cream across our two Bakersfield locations.",
+  alternates: { canonical: `${KWALITY_SITE_URL}/about` },
+};
 
 export default function AboutPage() {
   return (

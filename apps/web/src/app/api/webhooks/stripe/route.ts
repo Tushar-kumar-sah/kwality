@@ -36,6 +36,12 @@ export async function POST(req: NextRequest) {
         const s = event.data.object as Stripe.Checkout.Session;
         sessionId = s.id;
       }
+    } else if (process.env.NODE_ENV === "production") {
+      console.error("STRIPE_WEBHOOK_SECRET is missing in production; rejecting unverified webhook.");
+      return NextResponse.json(
+        { error: "Webhook signature verification is not configured." },
+        { status: 503 }
+      );
     } else {
       const parsed = JSON.parse(rawBody) as {
         type?: string;

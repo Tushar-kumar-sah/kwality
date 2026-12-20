@@ -22,13 +22,14 @@ const siteUrl =
     ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
     : process.env.VERCEL_URL
     ? `https://${process.env.VERCEL_URL}`
-    : "http://localhost:3000");
+    : "https://www.kwalitybakersfield.com");
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: "Kwality Indian Cuisine & Ice Cream | Bakersfield, CA",
   description:
     "Authentic Indian Cuisine, Tandoori, Biryani, Artisanal Ice Creams, Kulfi & Falooda in Bakersfield, CA. Order online for pickup or delivery.",
+  alternates: { canonical: "https://www.kwalitybakersfield.com" },
   openGraph: {
     type: "website",
     title: "Kwality Indian Cuisine & Ice Cream | Bakersfield, CA",

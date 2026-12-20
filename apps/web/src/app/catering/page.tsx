@@ -42,10 +42,13 @@ export default function CateringPage() {
       <section className="relative w-full overflow-hidden bg-[#240508] text-white min-h-[440px] lg:min-h-[520px] flex items-center">
         <video
           src="/videos/catering-hero.mp4"
+          poster="/images/biryani.jpg"
           autoPlay
           muted={muted}
           loop
           playsInline
+          preload="none"
+          aria-label="Decorative Kwality catering showcase video"
           className="absolute inset-0 w-full h-full object-cover"
         />
         <div
@@ -190,11 +193,14 @@ export default function CateringPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#241918] mb-1">
+                  <label htmlFor="cat-name" className="block text-xs font-semibold text-[#241918] mb-1">
                     Full Name *
                   </label>
                   <input
+                    id="cat-name"
+                    type="text"
                     required
+                    autoComplete="name"
                     value={form.customerName}
                     onChange={(e) =>
                       setForm({ ...form, customerName: e.target.value })
@@ -204,11 +210,14 @@ export default function CateringPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#241918] mb-1">
+                  <label htmlFor="cat-phone" className="block text-xs font-semibold text-[#241918] mb-1">
                     Phone Number *
                   </label>
                   <input
+                    id="cat-phone"
+                    type="tel"
                     required
+                    autoComplete="tel"
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
                     className="w-full rounded-xl border border-[#E7DAC8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A81820]"
@@ -219,12 +228,14 @@ export default function CateringPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#241918] mb-1">
+                  <label htmlFor="cat-email" className="block text-xs font-semibold text-[#241918] mb-1">
                     Email Address *
                   </label>
                   <input
+                    id="cat-email"
                     type="email"
                     required
+                    autoComplete="email"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                     className="w-full rounded-xl border border-[#E7DAC8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A81820]"
@@ -232,10 +243,11 @@ export default function CateringPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#241918] mb-1">
+                  <label htmlFor="cat-branch" className="block text-xs font-semibold text-[#241918] mb-1">
                     Preferred Branch
                   </label>
                   <select
+                    id="cat-branch"
                     value={form.branchId}
                     onChange={(e) =>
                       setForm({ ...form, branchId: e.target.value })
@@ -250,10 +262,11 @@ export default function CateringPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#241918] mb-1">
+                  <label htmlFor="cat-event-type" className="block text-xs font-semibold text-[#241918] mb-1">
                     Event Type
                   </label>
                   <select
+                    id="cat-event-type"
                     value={form.eventType}
                     onChange={(e) =>
                       setForm({ ...form, eventType: e.target.value })
@@ -268,11 +281,12 @@ export default function CateringPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#241918] mb-1">
-                    <Calendar className="w-3.5 h-3.5 inline mr-1" />
+                  <label htmlFor="cat-event-date" className="block text-xs font-semibold text-[#241918] mb-1">
+                    <Calendar className="w-3.5 h-3.5 inline mr-1" aria-hidden="true" />
                     Event Date *
                   </label>
                   <input
+                    id="cat-event-date"
                     type="date"
                     required
                     value={form.eventDate}
@@ -283,11 +297,12 @@ export default function CateringPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#241918] mb-1">
-                    <Users className="w-3.5 h-3.5 inline mr-1" />
+                  <label htmlFor="cat-guests" className="block text-xs font-semibold text-[#241918] mb-1">
+                    <Users className="w-3.5 h-3.5 inline mr-1" aria-hidden="true" />
                     Guest Count *
                   </label>
                   <input
+                    id="cat-guests"
                     type="number"
                     min={10}
                     required
@@ -301,10 +316,11 @@ export default function CateringPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#241918] mb-1">
+                <label htmlFor="cat-notes" className="block text-xs font-semibold text-[#241918] mb-1">
                   Menu Preferences &amp; Notes
                 </label>
                 <textarea
+                  id="cat-notes"
                   rows={3}
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}

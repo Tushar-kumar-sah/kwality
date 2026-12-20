@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, ChevronDown, Heart, Plus, Sparkles } from "lucide-react";
-import type { MenuItem } from "@kwality/shared";
+import { getIceCreamFlavorRule, type MenuItem } from "@kwality/shared";
 import { MenuDishImage } from "@/components/MenuDishImage";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { useCart } from "@/context/CartContext";
@@ -663,7 +663,12 @@ export function MenuEditorialSection({
                           </span>
                           {item.supportsSpiceLevel && (
                             <span className={`text-[10px] ${theme.textMuted}`}>
-                              Custom Spice
+                              Default: Medium spice
+                            </span>
+                          )}
+                          {getIceCreamFlavorRule(item.id) && (
+                            <span className={`text-[10px] font-semibold ${theme.eyebrowColor}`}>
+                              Flavor Required
                             </span>
                           )}
                         </div>
@@ -716,28 +721,38 @@ export function MenuEditorialSection({
                             />
                           </Link>
 
-                          <button
-                            type="button"
-                            onClick={() => handleQuickAdd(item)}
-                            aria-label={`Add ${item.name} to order`}
-                            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold shadow-sm transition-all duration-200 active:scale-90 cursor-pointer ${
-                              isAdded
-                                ? "bg-emerald-700 text-white scale-105"
-                                : `${theme.ctaBg} ${theme.ctaHover}`
-                            }`}
-                          >
-                            {isAdded ? (
-                              <>
-                                <Check className="w-3.5 h-3.5" />
-                                <span>Added</span>
-                              </>
-                            ) : (
-                              <>
-                                <Plus className="w-3.5 h-3.5" />
-                                <span>Add</span>
-                              </>
-                            )}
-                          </button>
+                          {getIceCreamFlavorRule(item.id) ? (
+                            <Link
+                              href={`/menu/${item.id}`}
+                              onClick={() => handleItemClick(item.id)}
+                              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold shadow-sm transition-all duration-200 active:scale-90 ${theme.ctaBg} ${theme.ctaHover}`}
+                            >
+                              <span>Choose Flavor</span>
+                            </Link>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleQuickAdd(item)}
+                              aria-label={`Add ${item.name} to order${item.supportsSpiceLevel ? " (default Medium spice)" : ""}`}
+                              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold shadow-sm transition-all duration-200 active:scale-90 cursor-pointer ${
+                                isAdded
+                                  ? "bg-emerald-700 text-white scale-105"
+                                  : `${theme.ctaBg} ${theme.ctaHover}`
+                              }`}
+                            >
+                              {isAdded ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Added</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Add</span>
+                                </>
+                              )}
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

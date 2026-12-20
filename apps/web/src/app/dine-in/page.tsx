@@ -10,6 +10,47 @@ export default function DineInPage() {
   const [reserved, setReserved] = useState(false);
   const [guests, setGuests] = useState(4);
   const [branchId, setBranchId] = useState("california-ave");
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("19:00");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [sending, setSending] = useState(false);
+  const [reqError, setReqError] = useState<string | null>(null);
+
+  const handleRequestTable = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setReqError(null);
+    if (!date || !time || !name.trim() || !phone.trim()) {
+      setReqError("Please fill in date, time, name, and phone number.");
+      return;
+    }
+    setSending(true);
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "TABLE_REQUEST",
+          branchId,
+          guests,
+          date,
+          time,
+          name: name.trim(),
+          phone: phone.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setReqError(data.error || "Could not send request. Please call the branch directly.");
+        return;
+      }
+      setReserved(true);
+    } catch {
+      setReqError("Network error. Please call the branch directly.");
+    } finally {
+      setSending(false);
+    }
+  };
 
   return (
     <div>
@@ -129,67 +170,113 @@ export default function DineInPage() {
                   </button>
                 </div>
               ) : (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    setReserved(true);
-                  }}
-                  className="space-y-4"
-                >
+                <form onSubmit={handleRequestTable} noValidate className="space-y-4">
                   <h2 className="font-serif text-2xl font-bold text-[#241918]">
-                    Reserve a Table
+                    Request a Table
                   </h2>
                   <p className="text-xs text-[#6C5B57]">
-                    Walk-ins always welcome, or request ahead for families &amp;
-                    group dinners.
+                    Walk-ins are always welcome. Submit a request for families &amp;
+                    group dinners — staff will confirm availability by phone.
                   </p>
+                  {reqError && (
+                    <p role="alert" className="text-xs font-medium text-[#A81820]">
+                      {reqError}
+                    </p>
+                  )}
                   <div className="grid grid-cols-2 gap-3">
-                    <select
-                      value={branchId}
-                      onChange={(e) => setBranchId(e.target.value)}
-                      className="rounded-xl border border-[#E7DAC8] px-3 py-2.5 text-xs font-medium"
-                    >
-                      <option value="california-ave">California Avenue</option>
-                      <option value="panama-ln">Panama Lane</option>
-                    </select>
-                    <input
-                      type="number"
-                      min={1}
-                      max={40}
-                      value={guests}
-                      onChange={(e) => setGuests(Number(e.target.value))}
-                      placeholder="Guests"
-                      className="rounded-xl border border-[#E7DAC8] px-3 py-2.5 text-xs"
-                    />
+                    <div>
+                      <label htmlFor="dinein-branch" className="block text-[11px] font-semibold text-[#241918] mb-1">
+                        Branch
+                      </label>
+                      <select
+                        id="dinein-branch"
+                        value={branchId}
+                        onChange={(e) => setBranchId(e.target.value)}
+                        className="w-full rounded-xl border border-[#E7DAC8] px-3 py-2.5 text-xs font-medium"
+                      >
+                        <option value="california-ave">California Avenue</option>
+                        <option value="panama-ln">Panama Lane</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="dinein-guests" className="block text-[11px] font-semibold text-[#241918] mb-1">
+                        Guests
+                      </label>
+                      <input
+                        id="dinein-guests"
+                        type="number"
+                        min={1}
+                        max={40}
+                        value={guests}
+                        onChange={(e) => setGuests(Number(e.target.value))}
+                        className="w-full rounded-xl border border-[#E7DAC8] px-3 py-2.5 text-xs"
+                      />
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="dinein-date" className="block text-[11px] font-semibold text-[#241918] mb-1">
+                        Date *
+                      </label>
+                      <input
+                        id="dinein-date"
+                        required
+                        type="date"
+                        value={date}
+                        onChange={(e) => setDate(e.target.value)}
+                        className="w-full rounded-xl border border-[#E7DAC8] px-3 py-2.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="dinein-time" className="block text-[11px] font-semibold text-[#241918] mb-1">
+                        Time *
+                      </label>
+                      <input
+                        id="dinein-time"
+                        required
+                        type="time"
+                        value={time}
+                        onChange={(e) => setTime(e.target.value)}
+                        className="w-full rounded-xl border border-[#E7DAC8] px-3 py-2.5 text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="dinein-name" className="block text-[11px] font-semibold text-[#241918] mb-1">
+                      Your Name *
+                    </label>
                     <input
+                      id="dinein-name"
+                      type="text"
                       required
-                      type="date"
-                      className="rounded-xl border border-[#E7DAC8] px-3 py-2.5 text-xs"
-                    />
-                    <input
-                      required
-                      type="time"
-                      defaultValue="19:00"
-                      className="rounded-xl border border-[#E7DAC8] px-3 py-2.5 text-xs"
+                      autoComplete="name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Priya Sharma"
+                      className="w-full rounded-xl border border-[#E7DAC8] px-3.5 py-2.5 text-xs"
                     />
                   </div>
-                  <input
-                    required
-                    placeholder="Your Name *"
-                    className="w-full rounded-xl border border-[#E7DAC8] px-3.5 py-2.5 text-xs"
-                  />
-                  <input
-                    required
-                    placeholder="Phone Number *"
-                    className="w-full rounded-xl border border-[#E7DAC8] px-3.5 py-2.5 text-xs"
-                  />
+                  <div>
+                    <label htmlFor="dinein-phone" className="block text-[11px] font-semibold text-[#241918] mb-1">
+                      Phone Number *
+                    </label>
+                    <input
+                      id="dinein-phone"
+                      type="tel"
+                      required
+                      autoComplete="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="(661) 555-0199"
+                      className="w-full rounded-xl border border-[#E7DAC8] px-3.5 py-2.5 text-xs"
+                    />
+                  </div>
                   <button
                     type="submit"
-                    className="w-full rounded-full bg-[#A81820] hover:bg-[#881219] text-white py-3 text-sm font-semibold transition cursor-pointer"
+                    disabled={sending}
+                    className="w-full rounded-full bg-[#A81820] hover:bg-[#881219] text-white py-3 text-sm font-semibold transition cursor-pointer disabled:opacity-60"
                   >
-                    Request Table
+                    {sending ? "Sending Request..." : "Request Table"}
                   </button>
                 </form>
               )}

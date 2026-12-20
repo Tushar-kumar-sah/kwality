@@ -21,7 +21,12 @@ export function CartDrawer() {
   if (!isDrawerOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-xs">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Shopping cart"
+      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-xs"
+    >
       <div className="w-full max-w-md bg-[#FAF6F0] h-full shadow-2xl flex flex-col border-l border-[#E7DAC8]">
         <div className="px-6 py-4 bg-[#5E0D16] text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -45,10 +50,17 @@ export function CartDrawer() {
               {branchId === "california-ave" ? "California Ave" : "Panama Lane"}
             </strong>
           </span>
-          <div className="inline-flex rounded-full bg-white p-0.5 border border-[#E7DAC8]">
+          <div
+            role="radiogroup"
+            aria-label="Order fulfillment type"
+            className="inline-flex rounded-full bg-white p-0.5 border border-[#E7DAC8]"
+          >
             {(["DELIVERY", "PICKUP"] as const).map((t) => (
               <button
                 key={t}
+                type="button"
+                role="radio"
+                aria-checked={orderType === t}
                 onClick={() => setOrderType(t)}
                 className={`px-3 py-1 rounded-full font-semibold transition cursor-pointer ${
                   orderType === t
@@ -98,11 +110,12 @@ export function CartDrawer() {
                       {item.menuItem.name}
                     </h4>
                     <button
+                      type="button"
                       onClick={() => removeItem(item.key)}
-                      aria-label="Remove item"
+                      aria-label={`Remove ${item.menuItem.name} from cart`}
                       className="text-[#6C5B57] hover:text-[#A81820] cursor-pointer"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </div>
                   <p className="text-xs text-[#6C5B57] mt-0.5">
@@ -122,19 +135,23 @@ export function CartDrawer() {
                   <div className="mt-2.5 flex items-center justify-between">
                     <div className="inline-flex items-center gap-2 rounded-full border border-[#E7DAC8] px-2 py-0.5">
                       <button
+                        type="button"
+                        aria-label={`Decrease ${item.menuItem.name} quantity`}
                         onClick={() => updateQty(item.key, -1)}
                         className="p-0.5 hover:text-[#A81820] cursor-pointer"
                       >
-                        <Minus className="w-3.5 h-3.5" />
+                        <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
-                      <span className="text-xs font-semibold w-4 text-center">
+                      <span aria-live="polite" className="text-xs font-semibold w-4 text-center">
                         {item.quantity}
                       </span>
                       <button
+                        type="button"
+                        aria-label={`Increase ${item.menuItem.name} quantity`}
                         onClick={() => updateQty(item.key, 1)}
                         className="p-0.5 hover:text-[#A81820] cursor-pointer"
                       >
-                        <Plus className="w-3.5 h-3.5" />
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     </div>
                     <span className="text-sm font-bold text-[#A81820]">

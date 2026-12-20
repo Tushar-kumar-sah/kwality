@@ -5,6 +5,7 @@ import {
   createValidatedOrder,
   type CheckoutPayload,
 } from "@/lib/orderBuilder";
+import { createOrderTrackingToken } from "@/lib/orderTrackingAuth";
 import { getStripeClient } from "@/lib/stripe";
 
 export const dynamic = "force-dynamic";
@@ -89,6 +90,22 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (cents.tipCents > 0) {
+      lineItems.push({
+        price_data: {
+          currency: "usd",
+          product_data: {
+            name:
+              order.orderType === "DELIVERY"
+                ? "Driver Tip (100% goes to your driver)"
+                : "Kitchen Team Tip (100% goes to staff)",
+          },
+          unit_amount: cents.tipCents,
+        },
+        quantity: 1,
+      });
+    }
+
     let discounts: Stripe.Checkout.SessionCreateParams.Discount[] | undefined;
     if (cents.discountCents > 0) {
       const coupon = await stripe.coupons.create({
@@ -100,37 +117,42 @@ export async function POST(req: NextRequest) {
       discounts = [{ coupon: coupon.id }];
     }
 
-    const session = await stripe.checkout.sessions.create({
-      mode: "payment",
-      line_items: lineItems,
-      ...(discounts ? { discounts } : {}),
-      customer_email:
-        order.customerEmail && order.customerEmail !== "guest@example.com"
-          ? order.customerEmail
-          : undefined,
-      metadata: {
-        orderId: order.id,
-        orderNumber: order.orderNumber,
-        branchId: order.branchId,
-      },
-      payment_intent_data: {
+    const session = await stripe.checkout.sessions.create(
+      {
+        mode: "payment",
+        line_items: lineItems,
+        ...(discounts ? { discounts } : {}),
+        customer_email:
+          order.customerEmail && order.customerEmail !== "guest@example.com"
+            ? order.customerEmail
+            : undefined,
         metadata: {
           orderId: order.id,
           orderNumber: order.orderNumber,
           branchId: order.branchId,
         },
+        payment_intent_data: {
+          metadata: {
+            orderId: order.id,
+            orderNumber: order.orderNumber,
+            branchId: order.branchId,
+          },
+        },
+        success_url:
+          body.successUrl ||
+          `${origin}/order?session_id={CHECKOUT_SESSION_ID}&order=${encodeURIComponent(
+            order.orderNumber
+          )}`,
+        cancel_url:
+          body.cancelUrl ||
+          `${origin}/order?canceled=1&order=${encodeURIComponent(
+            order.orderNumber
+          )}`,
       },
-      success_url:
-        body.successUrl ||
-        `${origin}/order?session_id={CHECKOUT_SESSION_ID}&order=${encodeURIComponent(
-          order.orderNumber
-        )}`,
-      cancel_url:
-        body.cancelUrl ||
-        `${origin}/order?canceled=1&order=${encodeURIComponent(
-          order.orderNumber
-        )}`,
-    });
+      {
+        idempotencyKey: `kwality-checkout-${order.id}`,
+      }
+    );
 
     const updatedOrder = await prisma.order.update({
       where: { id: order.id },
@@ -142,6 +164,10 @@ export async function POST(req: NextRequest) {
       {
         url: session.url,
         sessionId: session.id,
+        trackingToken: createOrderTrackingToken(
+          updatedOrder.id,
+          updatedOrder.orderNumber
+        ),
         order: updatedOrder,
       },
       { status: 201, headers: CORS_HEADERS }

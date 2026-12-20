@@ -131,7 +131,7 @@ export function AdminDashboardClient({
     return () => handle.close();
   }, [fetchState]);
 
-  const mutate = async (payload: Record<string, unknown>) => {
+  const mutate = async (payload: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> => {
     const res = await fetch("/api/admin/mutate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -139,12 +139,17 @@ export function AdminDashboardClient({
     });
     if (res.status === 401 || res.status === 403) {
       handleUnauthorized();
-      return;
+      return { ok: false, error: "Session expired." };
     }
-    if (res.ok) {
-      const updated = await res.json();
-      setDb(updated);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: typeof data?.error === "string" ? data.error : "Action failed.",
+      };
     }
+    setDb(data);
+    return { ok: true };
   };
 
   const handleSignOut = async () => {
@@ -467,7 +472,11 @@ export function AdminDashboardClient({
                         Branch: {ord.branchId} • Total:{" "}
                         <strong className="text-[#A81820]">
                           ${ord.total.toFixed(2)}
-                        </strong>{" "}
+                        </strong>
+                        {(ord.tip ?? 0) > 0 ? ` (incl. $${(ord.tip ?? 0).toFixed(2)} tip)` : ""}
+                        {(ord.refundedAmount ?? 0) > 0
+                          ? ` • Refunded: $${(ord.refundedAmount ?? 0).toFixed(2)}`
+                          : ""}{" "}
                         • {ord.customerPhone}
                       </div>
                       <div className="text-[#241918]">

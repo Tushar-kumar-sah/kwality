@@ -1,9 +1,17 @@
 import React from "react";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { Truck, MapPin, Clock, ArrowRight, Search } from "lucide-react";
-import { INITIAL_DB } from "@kwality/shared";
+import { INITIAL_DB, KWALITY_SITE_URL, SERVICE_TIMING } from "@kwality/shared";
 import { HeroVideo } from "@/components/HeroVideo";
 import { ScrollReveal } from "@/components/ScrollReveal";
+
+export const metadata: Metadata = {
+  title: "Local Delivery (30–40 Min) | Kwality Indian Cuisine Bakersfield",
+  description:
+    "Direct local delivery of Indian curries, biryanis, dosas, and chilled kulfi & ice cream within 8 miles of our California Ave and Panama Ln branches.",
+  alternates: { canonical: `${KWALITY_SITE_URL}/delivery` },
+};
 
 export default function DeliveryPage() {
   return (
@@ -93,7 +101,7 @@ export default function DeliveryPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <Clock className="w-3.5 h-3.5 text-[#A81820]" />
-                    <span>Estimated arrival: 30–40 minutes</span>
+                    <span>Estimated arrival: {SERVICE_TIMING.DELIVERY.rangeLabel}</span>
                   </div>
                 </div>
 
@@ -103,26 +111,14 @@ export default function DeliveryPage() {
                     className="inline-flex items-center gap-1.5 rounded-full bg-[#A81820] hover:bg-[#881219] text-white px-5 py-2 text-xs font-semibold transition"
                   >
                     <span>Order Direct</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                   </Link>
-                  <div className="flex items-center gap-2 text-xs">
-                    <a
-                      href={branch.uberEatsUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded-lg bg-[#1A2024] text-white px-3 py-1.5 font-bold"
-                    >
-                      Uber <span className="text-[#06C167]">Eats</span>
-                    </a>
-                    <a
-                      href={branch.doordashUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded-lg bg-white border border-[#E7DAC8] text-[#FF3008] px-3 py-1.5 font-extrabold"
-                    >
-                      DOORDASH
-                    </a>
-                  </div>
+                  <Link
+                    href={`/order?branch=${branch.id}&type=PICKUP`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E7DAC8] text-[#241918] hover:border-[#A81820] px-4 py-2 text-xs font-semibold transition"
+                  >
+                    <span>Pickup ({SERVICE_TIMING.PICKUP.rangeLabel}, $0 fee)</span>
+                  </Link>
                 </div>
               </div>
             </ScrollReveal>

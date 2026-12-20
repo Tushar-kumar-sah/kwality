@@ -363,11 +363,17 @@ h3, h4 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .animate-menu-drawer-open,
   .animate-menu-section-open,
   .animate-dish-card-open,
   .animate-dish-detail-photo,
-  .animate-tap-pop {
-    animation-duration: 1ms !important;
+  .animate-tap-pop,
+  .animate-scooter-drive,
+  .animate-kwality-marquee,
+  .animate-float-slow {
+    animation: none !important;
   }
 }

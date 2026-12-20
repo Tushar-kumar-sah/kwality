@@ -1,5 +1,10 @@
 import { prisma } from "@kwality/shared/prisma";
-import type { ItemVariation, ItemAddon } from "@kwality/shared";
+import {
+  extractValidFlavorSelection,
+  getIceCreamFlavorRule,
+  type ItemVariation,
+  type ItemAddon,
+} from "@kwality/shared";
 import { geocodeAddress, haversineMiles } from "./geo";
 import { notifyOwners } from "./pushNotifications";
 import { broadcastOrderUpdate } from "./realtimeBroadcast";
@@ -20,11 +25,15 @@ export interface CheckoutPayload {
   customerPhone?: string;
   customerEmail?: string;
   deliveryAddress?: string;
+  deliveryUnit?: string;
+  deliveryCity?: string;
+  deliveryZip?: string;
   deliveryLat?: number;
   deliveryLng?: number;
   deliveryInstructions?: string;
   scheduledTime?: string;
   couponCode?: string | null;
+  tip?: number;
   notes?: string;
   items?: CheckoutPayloadItem[];
 }
@@ -72,6 +81,17 @@ export async function createValidatedOrder(
         error: `${menuItem.name} is currently unavailable at ${branch.shortName}.`,
         status: 409 as const,
       };
+    }
+
+    const flavorRule = getIceCreamFlavorRule(menuItem.id);
+    if (flavorRule) {
+      const picked = extractValidFlavorSelection(cartItem.variation, flavorRule);
+      if (picked.length === 0) {
+        return {
+          error: `Please select ${flavorRule.max === 1 ? "a flavor" : `1–${flavorRule.max} flavors`} for ${menuItem.name}.`,
+          status: 400 as const,
+        };
+      }
     }
 
     let unitPrice = menuItem.price;
@@ -138,6 +158,9 @@ export async function createValidatedOrder(
   }
 
   const isDelivery = body.orderType === "DELIVERY";
+  const unitClean = isDelivery && body.deliveryUnit ? body.deliveryUnit.trim() : "";
+  const cityClean = isDelivery && body.deliveryCity ? body.deliveryCity.trim() : "";
+  const zipClean = isDelivery && body.deliveryZip ? body.deliveryZip.trim() : "";
   let deliveryLat =
     isDelivery &&
     typeof body.deliveryLat === "number" &&
@@ -150,18 +173,48 @@ export async function createValidatedOrder(
     Number.isFinite(body.deliveryLng)
       ? body.deliveryLng
       : null;
-  let formattedDeliveryAddress = isDelivery
-    ? (body.deliveryAddress || "").trim()
-    : null;
+  const rawStreet = isDelivery ? (body.deliveryAddress || "").trim() : "";
+  const composedAddress = isDelivery
+    ? [
+        rawStreet,
+        unitClean ? unitClean : null,
+        cityClean && !rawStreet.toLowerCase().includes(cityClean.toLowerCase())
+          ? `${cityClean}, CA`
+          : null,
+        zipClean && !rawStreet.includes(zipClean) ? zipClean : null,
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : "";
+  let formattedDeliveryAddress = isDelivery ? composedAddress || rawStreet : null;
+
+  if (isDelivery && !rawStreet) {
+    return {
+      error: "Please enter a delivery street address.",
+      status: 400 as const,
+    };
+  }
+  if (isDelivery && zipClean && !/^\d{5}(-\d{4})?$/.test(zipClean)) {
+    return {
+      error: "Please enter a valid 5-digit ZIP code.",
+      status: 400 as const,
+    };
+  }
 
   if (isDelivery && formattedDeliveryAddress) {
     if (deliveryLat === null || deliveryLng === null) {
-      const geo = await geocodeAddress(formattedDeliveryAddress);
+      const geo = await geocodeAddress(
+        [rawStreet, cityClean || "Bakersfield", "CA", zipClean].filter(Boolean).join(", ")
+      );
       if (geo) {
         deliveryLat = geo.lat;
         deliveryLng = geo.lng;
-        formattedDeliveryAddress = geo.formattedAddress;
+        formattedDeliveryAddress = unitClean
+          ? `${geo.formattedAddress} (${unitClean})`
+          : geo.formattedAddress;
       }
+    } else if (unitClean && !formattedDeliveryAddress.toLowerCase().includes(unitClean.toLowerCase())) {
+      formattedDeliveryAddress = `${formattedDeliveryAddress} (${unitClean})`;
     }
     if (deliveryLat !== null && deliveryLng !== null) {
       const distance = haversineMiles(
@@ -190,8 +243,14 @@ export async function createValidatedOrder(
 
   const deliveryFeeCents = isDelivery ? Math.round(branch.deliveryFee * 100) : 0;
   const taxableCents = Math.max(0, subtotalCents - discountCents);
+  // California sales tax applies to prepared food after discount, never to optional tips
   const taxCents = Math.round(taxableCents * 0.0825);
-  const totalCents = taxableCents + taxCents + deliveryFeeCents;
+  const rawTip =
+    typeof body.tip === "number" && Number.isFinite(body.tip)
+      ? Math.min(500, Math.max(0, body.tip))
+      : 0;
+  const tipCents = Math.round(rawTip * 100);
+  const totalCents = taxableCents + taxCents + deliveryFeeCents + tipCents;
 
   const orderCount = await prisma.order.count();
   const nextNum = 1087 + orderCount;
@@ -217,6 +276,8 @@ export async function createValidatedOrder(
       tax: Number((taxCents / 100).toFixed(2)),
       deliveryFee: Number((deliveryFeeCents / 100).toFixed(2)),
       discount: Number((discountCents / 100).toFixed(2)),
+      tip: Number((tipCents / 100).toFixed(2)),
+      refundedAmount: 0,
       total: Number((totalCents / 100).toFixed(2)),
       couponCode: appliedCoupon,
       paymentStatus: mode === "PAID" ? "PAID" : "PENDING",
@@ -256,6 +317,7 @@ export async function createValidatedOrder(
       discountCents,
       taxCents,
       deliveryFeeCents,
+      tipCents,
       totalCents,
     },
   };

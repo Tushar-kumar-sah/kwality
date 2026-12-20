@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@kwality/shared/prisma";
 import { requireAdminRequest } from "@/lib/adminServerAuth";
-import { sanitizePublicOrder } from "@/lib/publicOrder";
+import {
+  createOrderTrackingToken,
+  phonesMatchForTracking,
+  verifyOrderTrackingToken,
+} from "@/lib/orderTrackingAuth";
+import { sanitizePublicOrder, type PublicTrackingExtra } from "@/lib/publicOrder";
 import { getStripeClient } from "@/lib/stripe";
 import {
   notifyAllDrivers,
@@ -25,7 +30,11 @@ export async function OPTIONS() {
 function jsonWithCors(body: unknown, init?: ResponseInit) {
   return NextResponse.json(body, {
     ...init,
-    headers: { ...CORS_HEADERS, ...(init?.headers || {}) },
+    headers: {
+      ...CORS_HEADERS,
+      "Cache-Control": "no-store",
+      ...(init?.headers || {}),
+    },
   });
 }
 
@@ -33,12 +42,24 @@ export async function GET(req: NextRequest) {
   try {
     const sessionIdParam = req.nextUrl.searchParams.get("session_id");
     const orderNumberParam = req.nextUrl.searchParams.get("orderNumber");
+    const tokenParam = req.nextUrl.searchParams.get("token");
+    const phoneParam = req.nextUrl.searchParams.get("phone");
 
     let targetSessionId = sessionIdParam;
 
     const adminSession = await requireAdminRequest(req);
 
     if (!targetSessionId && orderNumberParam) {
+      if (!adminSession && !tokenParam && !phoneParam) {
+        return jsonWithCors(
+          {
+            error:
+              "Please enter the phone number used at checkout or open your signed confirmation link.",
+          },
+          { status: 401 }
+        );
+      }
+
       const existing = await prisma.order.findFirst({
         where: {
           orderNumber: { equals: orderNumberParam.trim(), mode: "insensitive" },
@@ -46,16 +67,51 @@ export async function GET(req: NextRequest) {
         include: { items: true },
       });
       if (!existing) {
-        return jsonWithCors({ error: "Order not found" }, { status: 404 });
+        return jsonWithCors(
+          { error: "No matching order was found." },
+          { status: 404 }
+        );
       }
-      const safeOrder = adminSession ? existing : sanitizePublicOrder(existing);
+
+      const okToken = verifyOrderTrackingToken(
+        tokenParam,
+        existing.id,
+        existing.orderNumber
+      );
+      const okPhone = phonesMatchForTracking(existing.customerPhone, phoneParam);
+      if (!adminSession && !okToken && !okPhone) {
+        return jsonWithCors(
+          { error: "No matching order was found. Please check your order number and phone number." },
+          { status: 404 }
+        );
+      }
+
+      const trackingToken = createOrderTrackingToken(
+        existing.id,
+        existing.orderNumber
+      );
+      const extra: PublicTrackingExtra = { trackingToken };
+      const branch = await prisma.branch.findUnique({ where: { id: existing.branchId } });
+      if (branch) {
+        extra.pickupLocation = {
+          name: branch.shortName,
+          address: branch.address,
+          cityStateZip: branch.cityStateZip,
+          lat: branch.lat,
+          lng: branch.lng,
+          phone: branch.phone,
+        };
+      }
+      const safeOrder = adminSession
+        ? existing
+        : sanitizePublicOrder(existing, extra);
       if (existing.paymentStatus === "PAID") {
-        return jsonWithCors({ paid: true, order: safeOrder });
+        return jsonWithCors({ paid: true, trackingToken, order: safeOrder });
       }
       if (existing.paymentIntentId.startsWith("cs_")) {
         targetSessionId = existing.paymentIntentId;
       } else {
-        return jsonWithCors({ paid: false, order: safeOrder });
+        return jsonWithCors({ paid: false, trackingToken, order: safeOrder });
       }
     }
 
@@ -80,6 +136,24 @@ export async function GET(req: NextRequest) {
     if (!order) {
       return jsonWithCors({ error: "Order not found" }, { status: 404 });
     }
+
+    const trackingToken = createOrderTrackingToken(order.id, order.orderNumber);
+    const branch = await prisma.branch.findUnique({ where: { id: order.branchId } });
+    const extra: PublicTrackingExtra = {
+      trackingToken,
+      ...(branch
+        ? {
+            pickupLocation: {
+              name: branch.shortName,
+              address: branch.address,
+              cityStateZip: branch.cityStateZip,
+              lat: branch.lat,
+              lng: branch.lng,
+              phone: branch.phone,
+            },
+          }
+        : {}),
+    };
 
     if (session.payment_status === "paid") {
       const resolvedPaymentId =
@@ -149,19 +223,17 @@ export async function GET(req: NextRequest) {
       }
       return jsonWithCors({
         paid: true,
-        order:
-          adminSession || sessionIdParam
-            ? updated
-            : sanitizePublicOrder(updated),
+        trackingToken,
+        order: adminSession
+          ? updated
+          : sanitizePublicOrder(updated, extra),
       });
     }
 
     return jsonWithCors({
       paid: false,
-      order:
-        adminSession || sessionIdParam
-          ? order
-          : sanitizePublicOrder(order),
+      trackingToken,
+      order: adminSession ? order : sanitizePublicOrder(order, extra),
     });
   } catch (err) {
     console.error("Stripe verification error:", err);

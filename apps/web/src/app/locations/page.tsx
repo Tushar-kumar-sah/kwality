@@ -1,9 +1,17 @@
 import React from "react";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { MapPin, Phone, Clock, ExternalLink, Truck, ShoppingBag } from "lucide-react";
-import { INITIAL_DB } from "@kwality/shared";
+import { INITIAL_DB, KWALITY_SITE_URL } from "@kwality/shared";
 import { LocationsHero } from "@/components/LocationsHero";
 import { ScrollReveal } from "@/components/ScrollReveal";
+
+export const metadata: Metadata = {
+  title: "Locations & Hours — California Ave & Panama Ln | Kwality Bakersfield",
+  description:
+    "Visit Kwality Indian Cuisine & Ice Cream at 5625 California Ave Suite 200 or 3541 Panama Ln #100 in Bakersfield, CA. Daily hours, phones, maps, and delivery zones.",
+  alternates: { canonical: `${KWALITY_SITE_URL}/locations` },
+};
 
 export default function LocationsPage() {
   return (
@@ -92,28 +100,7 @@ export default function LocationsPage() {
                       className="inline-flex items-center gap-1.5 rounded-full border border-[#E7DAC8] hover:border-[#A81820] text-[#241918] px-5 py-2.5 text-xs font-semibold transition"
                     >
                       <span>Google Maps Directions</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-
-                  <div className="flex items-center gap-2 text-xs text-[#6C5B57]">
-                    <span>Also on:</span>
-                    <a
-                      href={branch.uberEatsUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-semibold text-[#241918] hover:text-[#A81820] underline"
-                    >
-                      Uber Eats
-                    </a>
-                    <span>•</span>
-                    <a
-                      href={branch.doordashUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-semibold text-[#241918] hover:text-[#A81820] underline"
-                    >
-                      DoorDash
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                     </a>
                   </div>
                 </div>

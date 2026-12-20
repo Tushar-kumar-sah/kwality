@@ -1,17 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@kwality/shared/prisma";
-import { geocodeAddress, geocodePlaceId, haversineMiles } from "@/lib/geo";
+import {
+  geocodeAddress,
+  geocodePlaceId,
+  haversineMiles,
+  reverseGeocode,
+} from "@/lib/geo";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const placeId = req.nextUrl.searchParams.get("placeId");
   const address = req.nextUrl.searchParams.get("address");
+  const latParam = req.nextUrl.searchParams.get("lat");
+  const lngParam = req.nextUrl.searchParams.get("lng");
+
+  const hasCoords = latParam !== null && lngParam !== null;
+  const latNum = hasCoords ? Number(latParam) : NaN;
+  const lngNum = hasCoords ? Number(lngParam) : NaN;
 
   const geo = placeId
     ? await geocodePlaceId(placeId)
     : address
     ? await geocodeAddress(address)
+    : hasCoords && Number.isFinite(latNum) && Number.isFinite(lngNum)
+    ? await reverseGeocode(latNum, lngNum)
     : null;
 
   if (!geo) {

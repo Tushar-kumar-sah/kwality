@@ -1,115 +1,73 @@
-"use client";
-
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
-import { User, Heart, ShoppingBag } from "lucide-react";
-import { INITIAL_DB } from "@kwality/shared";
-import { useCart } from "@/context/CartContext";
+import type { Metadata } from "next";
+import { User, Search, Utensils, ShieldCheck } from "lucide-react";
+import { KWALITY_SITE_URL } from "@kwality/shared";
+
+export const metadata: Metadata = {
+  title: "Guest Account & Order Lookup | Kwality Indian Cuisine & Ice Cream",
+  description:
+    "Manage your guest experience or securely check the status of your Kwality Bakersfield pickup or delivery order.",
+  alternates: { canonical: `${KWALITY_SITE_URL}/account` },
+  robots: { index: false, follow: false },
+};
 
 export default function AccountPage() {
-  const { favorites } = useCart();
-  const [signedIn, setSignedIn] = useState(false);
-  const [email, setEmail] = useState("aarav.patel@example.com");
-
-  const favItems = INITIAL_DB.menuItems.filter((m) => favorites.includes(m.id));
-
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 space-y-8">
-      <div className="rounded-3xl bg-white border border-[#E7DAC8] p-6 sm:p-8 shadow-sm">
-        {!signedIn ? (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              setSignedIn(true);
-            }}
-            className="max-w-md mx-auto space-y-4 text-center"
-          >
-            <User className="w-10 h-10 text-[#A81820] mx-auto" />
-            <h1 className="font-serif text-3xl font-bold text-[#241918]">
-              Customer Sign In
-            </h1>
-            <p className="text-xs text-[#6C5B57]">
-              Access saved addresses, order history, and favorite dishes.
-            </p>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-xl border border-[#E7DAC8] px-4 py-2.5 text-sm"
-            />
-            <button
-              type="submit"
-              className="w-full rounded-full bg-[#A81820] text-white py-3 text-sm font-semibold cursor-pointer"
-            >
-              Sign In / Send OTP
-            </button>
-          </form>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h1 className="font-serif text-2xl font-bold text-[#241918]">
-                Welcome back, Aarav Patel
-              </h1>
-              <p className="text-xs text-[#6C5B57]">{email}</p>
-            </div>
-            <button
-              onClick={() => setSignedIn(false)}
-              className="rounded-full border border-[#E7DAC8] px-4 py-2 text-xs font-semibold cursor-pointer"
-            >
-              Sign Out
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="rounded-2xl bg-white border border-[#E7DAC8] p-6">
-          <h2 className="font-serif text-xl font-bold text-[#241918] flex items-center gap-2 mb-4">
-            <Heart className="w-5 h-5 text-[#A81820]" />
-            <span>Favorite Dishes ({favItems.length})</span>
-          </h2>
-          <div className="space-y-3">
-            {favItems.map((item) => (
-              <Link
-                key={item.id}
-                href={`/menu/${item.id}`}
-                className="flex items-center justify-between p-3 rounded-xl bg-[#FAF6F0] hover:bg-[#F5EDE2] transition"
-              >
-                <span className="text-sm font-semibold text-[#241918]">
-                  {item.name}
-                </span>
-                <span className="text-sm font-bold text-[#A81820]">
-                  ${item.price.toFixed(2)}
-                </span>
-              </Link>
-            ))}
-          </div>
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-14">
+      <div className="rounded-3xl bg-white border border-[#E7DAC8] p-8 sm:p-10 shadow-sm text-center space-y-6">
+        <div className="w-14 h-14 rounded-2xl bg-[#FAF6F0] border border-[#E7DAC8] flex items-center justify-center mx-auto">
+          <User className="w-7 h-7 text-[#A81820]" aria-hidden="true" />
         </div>
 
-        <div className="rounded-2xl bg-white border border-[#E7DAC8] p-6">
-          <h2 className="font-serif text-xl font-bold text-[#241918] flex items-center gap-2 mb-4">
-            <ShoppingBag className="w-5 h-5 text-[#A81820]" />
-            <span>Recent Orders</span>
-          </h2>
-          <div className="space-y-3">
-            {INITIAL_DB.orders.slice(0, 2).map((ord) => (
-              <div
-                key={ord.id}
-                className="p-3 rounded-xl bg-[#FAF6F0] flex items-center justify-between text-xs"
-              >
-                <div>
-                  <strong className="text-[#241918]">
-                    Order #{ord.orderNumber}
-                  </strong>
-                  <div className="text-[#6C5B57]">{ord.orderType}</div>
-                </div>
-                <span className="font-bold text-[#A81820]">
-                  ${ord.total.toFixed(2)}
-                </span>
-              </div>
-            ))}
-          </div>
+        <div className="space-y-2 max-w-lg mx-auto">
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#241918]">
+            Guest Ordering &amp; Account
+          </h1>
+          <p className="text-sm text-[#6C5B57] leading-relaxed">
+            No account is required to order online. To protect guest privacy,
+            order history and tracking details are never shown on this page
+            without verification.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left pt-2">
+          <Link
+            href="/order#track"
+            className="rounded-2xl bg-[#FAF6F0] hover:bg-[#F5EDE2] border border-[#E7DAC8] p-5 transition flex flex-col gap-2"
+          >
+            <Search className="w-5 h-5 text-[#A81820]" aria-hidden="true" />
+            <h2 className="font-serif text-lg font-bold text-[#241918]">
+              Track an Order
+            </h2>
+            <p className="text-xs text-[#6C5B57] leading-relaxed">
+              Enter your order number and checkout phone number, or open the
+              signed confirmation link from your receipt.
+            </p>
+          </Link>
+
+          <Link
+            href="/menu"
+            className="rounded-2xl bg-[#FAF6F0] hover:bg-[#F5EDE2] border border-[#E7DAC8] p-5 transition flex flex-col gap-2"
+          >
+            <Utensils className="w-5 h-5 text-[#A81820]" aria-hidden="true" />
+            <h2 className="font-serif text-lg font-bold text-[#241918]">
+              Browse Menu &amp; Cart
+            </h2>
+            <p className="text-xs text-[#6C5B57] leading-relaxed">
+              Your cart items, selected branch, and saved favorites stay stored
+              privately inside your own browser.
+            </p>
+          </Link>
+        </div>
+
+        <div className="rounded-2xl border border-[#E7DAC8] bg-[#FDFBF7] px-5 py-4 text-xs text-[#6C5B57] flex items-center justify-center gap-2">
+          <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+          <span>
+            Saved customer sign-in with verified one-time passcodes is planned
+            for a future release. In the meantime, guest checkout works seamlessly
+            via Stripe.
+          </span>
         </div>
       </div>
     </div>

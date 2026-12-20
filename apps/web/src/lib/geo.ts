@@ -132,6 +132,75 @@ export async function geocodePlaceId(
   }
 }
 
+export async function reverseGeocode(
+  lat: number,
+  lng: number
+): Promise<GeocodedAddress | null> {
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < -90 ||
+    lat > 90 ||
+    lng < -180 ||
+    lng > 180
+  ) {
+    return null;
+  }
+
+  const key = getGoogleMapsServerKey();
+  if (key) {
+    try {
+      const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${encodeURIComponent(
+        `${lat},${lng}`
+      )}&key=${encodeURIComponent(key)}`;
+      const res = await fetch(url, { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          status?: string;
+          results?: Array<{
+            formatted_address?: string;
+            place_id?: string;
+            geometry?: { location?: { lat?: number; lng?: number } };
+          }>;
+        };
+        const first = data.results?.[0];
+        if (data.status === "OK" && first?.formatted_address) {
+          return {
+            formattedAddress: first.formatted_address,
+            lat,
+            lng,
+            placeId: first.place_id,
+          };
+        }
+      }
+    } catch (err) {
+      console.error("reverseGeocode google error:", err);
+    }
+  }
+
+  // Fallback to OpenStreetMap Nominatim when Google key is absent or unavailable
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+      String(lat)
+    )}&lon=${encodeURIComponent(String(lng))}`;
+    const res = await fetch(url, {
+      headers: { "User-Agent": "KwalityBakersfield/1.0" },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { display_name?: string };
+    if (!data.display_name) return null;
+    return {
+      formattedAddress: data.display_name,
+      lat,
+      lng,
+    };
+  } catch (err) {
+    console.error("reverseGeocode nominatim error:", err);
+    return null;
+  }
+}
+
 export async function autocompleteAddresses(input: string): Promise<
   Array<{ placeId: string; text: string }>
 > {

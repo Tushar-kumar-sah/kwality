@@ -3,6 +3,11 @@ import { prisma } from "@kwality/shared/prisma";
 import { requireAdminRequest, verifySameOrigin } from "@/lib/adminServerAuth";
 import { sanitizePublicOrder, type PublicTrackingExtra } from "@/lib/publicOrder";
 import {
+  createOrderTrackingToken,
+  phonesMatchForTracking,
+  verifyOrderTrackingToken,
+} from "@/lib/orderTrackingAuth";
+import {
   createValidatedOrder,
   type CheckoutPayload,
 } from "@/lib/orderBuilder";
@@ -17,24 +22,64 @@ const LIVE_TRACK_STATUSES = new Set([
 
 export async function GET(req: NextRequest) {
   const orderNumber = req.nextUrl.searchParams.get("orderNumber");
+  const token = req.nextUrl.searchParams.get("token");
+  const phone = req.nextUrl.searchParams.get("phone");
   const adminSession = await requireAdminRequest(req);
 
   if (orderNumber) {
+    const cleanNum = orderNumber.trim();
+    if (!cleanNum) {
+      return NextResponse.json({ error: "Order number is required." }, { status: 400 });
+    }
+
+    if (!adminSession && !token && !phone) {
+      return NextResponse.json(
+        {
+          error:
+            "For your privacy, please enter the phone number used at checkout or open your signed order confirmation link.",
+        },
+        { status: 401, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
     const found = await prisma.order.findFirst({
       where: {
-        orderNumber: { equals: orderNumber.trim(), mode: "insensitive" },
+        orderNumber: { equals: cleanNum, mode: "insensitive" },
       },
       include: { items: true },
     });
     if (!found) {
-      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+      return NextResponse.json(
+        { error: "No matching order was found. Please check your details." },
+        { status: 404, headers: { "Cache-Control": "no-store" } }
+      );
     }
 
     if (adminSession) {
-      return NextResponse.json({ order: found });
+      return NextResponse.json(
+        { order: found },
+        { headers: { "Cache-Control": "no-store" } }
+      );
     }
 
-    const extra: PublicTrackingExtra = {};
+    const authorizedByToken = verifyOrderTrackingToken(
+      token,
+      found.id,
+      found.orderNumber
+    );
+    const authorizedByPhone = phonesMatchForTracking(found.customerPhone, phone);
+
+    if (!authorizedByToken && !authorizedByPhone) {
+      // Return generic message to prevent order-number enumeration
+      return NextResponse.json(
+        { error: "No matching order was found. Please check your order number and phone number." },
+        { status: 404, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const extra: PublicTrackingExtra = {
+      trackingToken: createOrderTrackingToken(found.id, found.orderNumber),
+    };
     const branch = await prisma.branch.findUnique({ where: { id: found.branchId } });
     if (branch) {
       extra.pickupLocation = {
@@ -46,25 +91,31 @@ export async function GET(req: NextRequest) {
         phone: branch.phone,
       };
     }
-    if (found.driverId && LIVE_TRACK_STATUSES.has(found.status)) {
+    if (
+      found.orderType === "DELIVERY" &&
+      found.driverId &&
+      LIVE_TRACK_STATUSES.has(found.status)
+    ) {
       const drv = await prisma.driver.findUnique({
         where: { id: found.driverId },
-        select: { name: true, currentLat: true, currentLng: true, lastLocationAt: true },
+        select: { name: true },
       });
       if (drv) {
         extra.driverFirstName = drv.name.split(" ")[0];
-        if (typeof drv.currentLat === "number" && typeof drv.currentLng === "number") {
-          extra.driverLocation = {
-            lat: drv.currentLat,
-            lng: drv.currentLng,
-            lastLocationAt: drv.lastLocationAt?.toISOString(),
-          };
-        }
+        extra.driverStatusMessage =
+          found.status === "DRIVER_ASSIGNED"
+            ? "Assigned and preparing for pickup at our kitchen."
+            : found.status === "PICKED_UP"
+            ? "Picked up from our kitchen and heading your way."
+            : "Out for delivery to your address.";
       }
     }
 
-    // Public tracking returns status, schedule, items, totals, and active delivery tracking only (never customer PII or Stripe IDs)
-    return NextResponse.json({ order: sanitizePublicOrder(found, extra) });
+    // Never expose customer PII, Stripe IDs, or exact driver GPS coordinates publicly
+    return NextResponse.json(
+      { order: sanitizePublicOrder(found, extra) },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   }
 
   // Listing all orders across customers requires admin authentication

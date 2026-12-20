@@ -1,9 +1,17 @@
 import React from "react";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { ShoppingBag, Clock, MapPin, Phone, ArrowRight, CheckCircle2 } from "lucide-react";
-import { INITIAL_DB } from "@kwality/shared";
+import { INITIAL_DB, KWALITY_SITE_URL, SERVICE_TIMING } from "@kwality/shared";
 import { DishCard } from "@/components/DishCard";
 import { ScrollReveal } from "@/components/ScrollReveal";
+
+export const metadata: Metadata = {
+  title: "Takeout & Pickup (20–25 Min) | Kwality Bakersfield",
+  description:
+    "Order Indian food and artisanal ice cream ahead for fast pickup in 20–25 minutes with $0 fees at our California Ave or Panama Ln branches in Bakersfield.",
+  alternates: { canonical: `${KWALITY_SITE_URL}/takeout` },
+};
 
 export default function TakeoutPage() {
   const popularPickup = INITIAL_DB.menuItems.filter((m) => m.popular).slice(0, 4);

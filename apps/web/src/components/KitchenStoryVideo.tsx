@@ -10,6 +10,7 @@ export function KitchenStoryVideo() {
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -35,7 +36,8 @@ export function KitchenStoryVideo() {
         muted={muted}
         loop
         playsInline
-        preload="metadata"
+        preload="none"
+        aria-label="Decorative catering and kitchen video from Kwality Bakersfield"
         className="w-full h-full object-cover"
       />
       <button

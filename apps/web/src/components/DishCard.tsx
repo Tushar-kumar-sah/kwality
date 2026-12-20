@@ -3,12 +3,13 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Check, Heart, Plus } from "lucide-react";
-import type { MenuItem } from "@kwality/shared";
+import { getIceCreamFlavorRule, type MenuItem } from "@kwality/shared";
 import { useCart } from "@/context/CartContext";
 
 export function DishCard({ item }: { item: MenuItem }) {
   const { addToCart, favorites, toggleFavorite } = useCart();
   const isFav = favorites.includes(item.id);
+  const requiresFlavor = Boolean(getIceCreamFlavorRule(item.id));
   const [clicked, setClicked] = useState(false);
   const [added, setAdded] = useState(false);
 
@@ -88,21 +89,38 @@ export function DishCard({ item }: { item: MenuItem }) {
           </p>
         </div>
 
-        <div className="mt-3 pt-2.5 border-t border-[#F5EDE2] flex items-center justify-between">
-          <span className="font-bold text-[#241918] text-base">
-            ${item.price.toFixed(2)}
-          </span>
-          <button
-            onClick={handleQuickAdd}
-            aria-label={`Add ${item.name} to cart`}
-            className={`w-8 h-8 rounded-lg text-white flex items-center justify-center shadow-sm transition-all duration-200 active:scale-90 cursor-pointer ${
-              added
-                ? "bg-emerald-700 scale-110"
-                : "bg-[#A81820] hover:bg-[#881219]"
-            }`}
-          >
-            {added ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-          </button>
+        <div className="mt-3 pt-2.5 border-t border-[#F5EDE2] flex items-center justify-between gap-2">
+          <div>
+            <span className="font-bold text-[#241918] text-base">
+              ${item.price.toFixed(2)}
+            </span>
+            {item.supportsSpiceLevel && (
+              <span className="block text-[10px] text-[#6C5B57]">
+                Quick-add: Medium spice
+              </span>
+            )}
+          </div>
+          {requiresFlavor ? (
+            <Link
+              href={`/menu/${item.id}`}
+              className="inline-flex items-center rounded-full bg-[#A81820] hover:bg-[#881219] text-white px-3 py-1.5 text-[11px] font-bold shadow-sm transition"
+            >
+              Choose Flavor
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={handleQuickAdd}
+              aria-label={`Add ${item.name} to cart${item.supportsSpiceLevel ? " (default Medium spice)" : ""}`}
+              className={`w-8 h-8 rounded-lg text-white flex items-center justify-center shadow-sm transition-all duration-200 active:scale-90 cursor-pointer ${
+                added
+                  ? "bg-emerald-700 scale-110"
+                  : "bg-[#A81820] hover:bg-[#881219]"
+              }`}
+            >
+              {added ? <Check className="w-4 h-4" aria-hidden="true" /> : <Plus className="w-4 h-4" aria-hidden="true" />}
+            </button>
+          )}
         </div>
       </div>
     </div>

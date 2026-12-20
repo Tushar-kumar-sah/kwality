@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft, Mail, Phone, ShieldCheck } from "lucide-react";
+import { KWALITY_SUPPORT_EMAIL } from "@kwality/shared";
 
 export interface PolicySection {
   title: string;
@@ -57,7 +58,7 @@ export function PolicyPageLayout({
             {subtitle}
           </p>
           <p className="mt-4 text-xs text-[#EAD196]/90 font-medium">
-            Effective Date: {lastUpdated}
+            Effective Date: {lastUpdated} · Last Updated: {lastUpdated}
           </p>
         </div>
       </section>
@@ -99,11 +100,11 @@ export function PolicyPageLayout({
             </p>
             <div className="space-y-2 pt-1">
               <a
-                href="mailto:info@kwalityindiancuisines.com"
+                href={`mailto:${KWALITY_SUPPORT_EMAIL}`}
                 className="flex items-center gap-2 text-[#241918] font-medium hover:text-[#A81820]"
               >
-                <Mail className="w-3.5 h-3.5 text-[#A81820] shrink-0" />
-                <span>info@kwalityindiancuisines.com</span>
+                <Mail className="w-3.5 h-3.5 text-[#A81820] shrink-0" aria-hidden="true" />
+                <span>{KWALITY_SUPPORT_EMAIL}</span>
               </a>
               <a
                 href="tel:+16614474088"

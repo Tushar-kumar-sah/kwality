@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import type { Metadata } from "next";
 import {
   ArrowRight,
   MapPin,
@@ -7,7 +8,7 @@ import {
   Clock,
   ExternalLink,
 } from "lucide-react";
-import { INITIAL_DB } from "@kwality/shared";
+import { INITIAL_DB, KWALITY_SITE_URL } from "@kwality/shared";
 import { HeroVideo } from "@/components/HeroVideo";
 import { KitchenStoryVideo } from "@/components/KitchenStoryVideo";
 import { ScrollReveal } from "@/components/ScrollReveal";
@@ -16,11 +17,51 @@ import { KineticPlateShowcase } from "@/components/KineticPlateShowcase";
 import { KineticReviewsSection } from "@/components/KineticReviewsSection";
 import { SpecialtiesStage } from "@/components/SpecialtiesStage";
 
+export const metadata: Metadata = {
+  title: "Kwality Indian Cuisine & Ice Cream | Bakersfield, CA",
+  description:
+    "Authentic Indian cuisine, tandoori, biryani, dosas, chaats, kulfi, and artisanal ice creams in Bakersfield, CA. Order online from California Ave or Panama Ln.",
+  alternates: { canonical: KWALITY_SITE_URL },
+  openGraph: {
+    title: "Kwality Indian Cuisine & Ice Cream | Bakersfield, CA",
+    description:
+      "Order authentic Indian food and artisanal ice cream online for pickup (20–25 min) or local delivery (30–40 min) in Bakersfield, CA.",
+    url: KWALITY_SITE_URL,
+    images: [{ url: "/images/og-thumbnail.jpg", width: 1200, height: 630 }],
+  },
+};
+
 export default function HomePage() {
   const specials = INITIAL_DB.menuItems.filter((m) => m.special);
+  const restaurantJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Restaurant",
+    name: "Kwality Indian Cuisine & Ice Cream",
+    url: KWALITY_SITE_URL,
+    servesCuisine: ["Indian", "North Indian", "South Indian", "Desserts"],
+    image: `${KWALITY_SITE_URL}/images/og-thumbnail.jpg`,
+    priceRange: "$$",
+    department: INITIAL_DB.branches.map((b) => ({
+      "@type": "Restaurant",
+      name: b.name,
+      telephone: b.phone,
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: b.address,
+        addressLocality: "Bakersfield",
+        addressRegion: "CA",
+      },
+      openingHours: b.hours,
+      hasMenu: `${KWALITY_SITE_URL}/menu`,
+    })),
+  };
 
   return (
     <div>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurantJsonLd) }}
+      />
       {/* 1. HERO SECTION */}
       <section className="relative overflow-hidden bg-[#240508] text-white min-h-[420px] sm:min-h-[480px] lg:min-h-[560px] flex items-center">
         <div className="absolute inset-0">
@@ -242,36 +283,30 @@ export default function HomePage() {
               <div className="flex items-center justify-center gap-4 mb-5">
                 <span className="h-px w-16 bg-[#D8B467]/70" />
                 <span className="font-serif text-lg sm:text-xl font-semibold text-[#FAF6F0]">
-                  Also Available On
+                  Order Direct &amp; Save
                 </span>
                 <span className="h-px w-16 bg-[#D8B467]/70" />
               </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5">
-                <a
-                  href="https://www.ubereats.com"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-xl bg-[#1A2024] border border-white/25 px-6 sm:px-9 py-3 sm:py-3.5 text-base sm:text-xl font-bold shadow-lg hover:scale-105 transition"
+              <p className="text-xs sm:text-sm text-[#F5EDE2]/85 mb-5 max-w-xl mx-auto">
+                Skip third-party markups — order directly from our Bakersfield kitchens for faster pickup (20–25 min) or local delivery (30–40 min).
+              </p>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+                <Link
+                  href="/order?type=PICKUP"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#C9A24D] hover:bg-[#d8b35e] text-[#3D070D] px-6 sm:px-8 py-3 text-sm sm:text-base font-bold shadow-lg transition"
                 >
-                  Uber <span className="text-[#06C167]">Eats</span>
-                </a>
-                <a
-                  href="https://www.doordash.com"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl bg-white text-[#FF3008] px-6 sm:px-8 py-3 sm:py-3.5 text-base sm:text-xl font-extrabold tracking-tight shadow-lg hover:scale-105 transition"
+                  <span>Order Pickup ($0 Fee)</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/order?type=DELIVERY"
+                  className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-[#FAF6F0] text-[#5E0D16] px-6 sm:px-8 py-3 text-sm sm:text-base font-bold shadow-lg transition"
                 >
-                  <svg
-                    viewBox="0 0 24 14"
-                    fill="currentColor"
-                    className="w-6 h-3.5 shrink-0"
-                    aria-hidden="true"
-                  >
-                    <path d="M21.2 3.3C19.8 1.2 17.4 0 14.8 0H1.5C.7 0 0 .7 0 1.5c0 .8.7 1.5 1.5 1.5h13.1c1.7 0 3.2 1 3.9 2.5.4.9-.3 2-1.3 2H7.8c-.8 0-1.5.7-1.5 1.5s.7 1.5 1.5 1.5h9.6c3.5 0 6-3.7 3.8-7.2z" />
-                  </svg>
-                  <span>DOORDASH</span>
-                </a>
+                  <span>Order Local Delivery ($3.99)</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
               </div>
             </div>
           </div>

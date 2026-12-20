@@ -88,8 +88,6 @@ export async function POST(req: NextRequest) {
           type: "DRIVER_LOCATION",
           orderNumber: activeOrder.orderNumber,
           driverFirstName: auth.driver.name.split(" ")[0],
-          lat,
-          lng,
         },
       });
     }

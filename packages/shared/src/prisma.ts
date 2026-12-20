@@ -34,6 +34,8 @@ export async function getFullDatabaseState(): Promise<KwalityDatabase> {
     coupons,
     cateringEnquiries,
     staff,
+    refunds,
+    auditLogs,
   ] = await Promise.all([
     prisma.branch.findMany(),
     prisma.menuItem.findMany(),
@@ -46,6 +48,14 @@ export async function getFullDatabaseState(): Promise<KwalityDatabase> {
     prisma.coupon.findMany(),
     prisma.cateringEnquiry.findMany({ orderBy: { createdAt: "desc" } }),
     prisma.staffMember.findMany(),
+    prisma.refund.findMany({
+      include: { order: { select: { orderNumber: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.adminAuditLog.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
   ]);
 
   return {
@@ -126,6 +136,26 @@ export async function getFullDatabaseState(): Promise<KwalityDatabase> {
       ...s,
       role: s.role as StaffRole,
       branchAccess: s.branchAccess as BranchId | "ALL",
+    })),
+    refunds: refunds.map((r) => ({
+      id: r.id,
+      orderId: r.orderId,
+      orderNumber: r.order?.orderNumber,
+      stripeRefundId: r.stripeRefundId ?? undefined,
+      amount: r.amount,
+      reason: r.reason,
+      note: r.note ?? undefined,
+      issuedBy: r.issuedBy,
+      createdAt: r.createdAt.toISOString(),
+    })),
+    auditLogs: auditLogs.map((a) => ({
+      id: a.id,
+      action: a.action,
+      targetType: a.targetType,
+      targetId: a.targetId,
+      actor: a.actor,
+      details: a.details,
+      createdAt: a.createdAt.toISOString(),
     })),
   };
 }

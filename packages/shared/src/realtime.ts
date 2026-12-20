@@ -9,7 +9,10 @@ export type KwalityRealtimeEventType =
   | "DRIVER_LOCATION"
   | "CATERING_NEW"
   | "CATERING_UPDATED"
-  | "FLEET_UPDATED";
+  | "FLEET_UPDATED"
+  | "TABLE_REQUEST"
+  | "CONTACT_MESSAGE"
+  | "ORDER_SUPPORT";
 
 export interface KwalityRealtimePayload {
   type: KwalityRealtimeEventType;

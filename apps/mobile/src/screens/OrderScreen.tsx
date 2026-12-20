@@ -80,6 +80,7 @@ export function OrderScreen() {
   // Checkout state
   const [couponInput, setCouponInput] = useState("");
   const [appliedCode, setAppliedCode] = useState<string | null>(null);
+  const [tipPct, setTipPct] = useState<0 | 10 | 15 | 20>(15);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
@@ -103,12 +104,17 @@ export function OrderScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
-  // Tracker state
+  // Tracker state — empty by default (no exposed demo record)
   const [trackQuery, setTrackQuery] = useState(lastOrderNumber);
+  const [trackPhone, setTrackPhone] = useState("");
+  const [trackingToken, setTrackingToken] = useState<string | null>(
+    pendingCheckout?.trackingToken ?? null
+  );
   const [trackedOrder, setTrackedOrder] = useState<
     (Order & {
       driverFirstName?: string;
-      driverLocation?: { lat: number; lng: number; lastLocationAt?: string };
+      driverStatusMessage?: string;
+      trackingToken?: string;
       pickupLocation?: {
         name: string;
         address: string;
@@ -151,7 +157,8 @@ export function OrderScreen() {
     orderType === "DELIVERY" && items.length > 0 ? activeBranch.deliveryFee : 0;
   const taxable = Math.max(0, subtotal - discount);
   const tax = Number((taxable * 0.0825).toFixed(2));
-  const total = Number((taxable + tax + deliveryFee).toFixed(2));
+  const tip = items.length > 0 ? Number((taxable * (tipPct / 100)).toFixed(2)) : 0;
+  const total = Number((taxable + tax + deliveryFee + tip).toFixed(2));
 
   const openStripeUrl = useCallback(async (url: string): Promise<boolean> => {
     try {
@@ -182,20 +189,43 @@ export function OrderScreen() {
         setTrackError(null);
       }
       try {
-        const verifyQuery = targetSessionId
-          ? `session_id=${encodeURIComponent(targetSessionId)}`
-          : `orderNumber=${encodeURIComponent(clean)}`;
+        const activeToken =
+          (trackedOrder?.orderNumber?.toUpperCase() === clean
+            ? trackedOrder.trackingToken
+            : undefined) ||
+          (pendingCheckout &&
+          clean &&
+          pendingCheckout.orderNumber.toUpperCase() === clean
+            ? pendingCheckout.trackingToken
+            : undefined) ||
+          (trackedOrder?.orderNumber?.toUpperCase() === clean
+            ? trackingToken || undefined
+            : undefined);
+        const verifyParams = new URLSearchParams();
+        if (targetSessionId) {
+          verifyParams.set("session_id", targetSessionId);
+        } else {
+          verifyParams.set("orderNumber", clean);
+          if (activeToken) verifyParams.set("token", activeToken);
+          else if (trackPhone.trim()) verifyParams.set("phone", trackPhone.trim());
+        }
         const verifyRes = await fetch(
-          `${apiBaseUrl}/api/checkout/verify?${verifyQuery}`
+          `${apiBaseUrl}/api/checkout/verify?${verifyParams.toString()}`
         );
         if (verifyRes.ok) {
           const verifyData = (await verifyRes.json()) as {
             paid?: boolean;
-            order?: Order;
+            trackingToken?: string;
+            order?: Order & { trackingToken?: string };
           };
           if (verifyData.order) {
             setTrackedOrder(verifyData.order);
             setTrackQuery(verifyData.order.orderNumber);
+            if (verifyData.trackingToken || verifyData.order.trackingToken) {
+              setTrackingToken(
+                verifyData.trackingToken || verifyData.order.trackingToken || null
+              );
+            }
             saveLocalOrder(verifyData.order);
             if (verifyData.paid) {
               if (
@@ -225,13 +255,17 @@ export function OrderScreen() {
           }
           return;
         }
+        const orderParams = new URLSearchParams({ orderNumber: clean });
+        if (activeToken) orderParams.set("token", activeToken);
+        else if (trackPhone.trim()) orderParams.set("phone", trackPhone.trim());
         const res = await fetch(
-          `${apiBaseUrl}/api/orders?orderNumber=${encodeURIComponent(clean)}`
+          `${apiBaseUrl}/api/orders?${orderParams.toString()}`
         );
         if (res.ok) {
           const data = await res.json();
           if (data.order) {
             setTrackedOrder(data.order);
+            if (data.order.trackingToken) setTrackingToken(data.order.trackingToken);
             if (!quiet) setTrackingLoading(false);
             return;
           }
@@ -243,7 +277,9 @@ export function OrderScreen() {
           if (localMatch) {
             setTrackedOrder(localMatch);
           } else {
-            setTrackError(`Order #${clean} was not found.`);
+            setTrackError(
+              `No matching order found. Enter both your order number and checkout phone number.`
+            );
           }
         }
       } catch {
@@ -268,6 +304,10 @@ export function OrderScreen() {
       pendingCheckout,
       saveLocalOrder,
       setPendingCheckout,
+      trackPhone,
+      trackedOrder?.orderNumber,
+      trackedOrder?.trackingToken,
+      trackingToken,
     ]
   );
 
@@ -379,21 +419,13 @@ export function OrderScreen() {
       onEvent: (_topic, payload) => {
         if (
           payload.type === "DRIVER_LOCATION" &&
-          typeof payload.lat === "number" &&
-          typeof payload.lng === "number"
+          payload.driverFirstName
         ) {
           setTrackedOrder((prev) =>
             prev
               ? {
                   ...prev,
-                  ...(payload.driverFirstName
-                    ? { driverFirstName: payload.driverFirstName }
-                    : {}),
-                  driverLocation: {
-                    lat: payload.lat!,
-                    lng: payload.lng!,
-                    lastLocationAt: new Date(payload.ts).toISOString(),
-                  },
+                  driverFirstName: payload.driverFirstName,
                 }
               : prev
           );
@@ -445,6 +477,7 @@ export function OrderScreen() {
         : {}),
       scheduledTime: "ASAP (30–40 mins)",
       couponCode: matchedCoupon?.code,
+      tip,
       successUrl: `${apiBaseUrl}/order?session_id={CHECKOUT_SESSION_ID}&source=app`,
       cancelUrl: `${apiBaseUrl}/order?canceled=1&source=app`,
       items: items.map((i) => ({
@@ -467,6 +500,7 @@ export function OrderScreen() {
         error?: string;
         order?: Order;
         sessionId?: string;
+        trackingToken?: string;
         url?: string;
       };
       if (!res.ok || !data.order || !data.url) {
@@ -479,9 +513,11 @@ export function OrderScreen() {
       saveLocalOrder(data.order);
       setTrackedOrder(data.order);
       setTrackQuery(data.order.orderNumber);
+      if (data.trackingToken) setTrackingToken(data.trackingToken);
       setPendingCheckout({
         orderNumber: data.order.orderNumber,
         sessionId: data.sessionId,
+        trackingToken: data.trackingToken,
         url: data.url,
       });
       void registerCustomerPushToken(apiBaseUrl, data.order.orderNumber);
@@ -805,6 +841,49 @@ export function OrderScreen() {
                     <Text style={styles.sumVal}>${deliveryFee.toFixed(2)}</Text>
                   </View>
                 ) : null}
+                <View style={{ gap: 6, marginVertical: 4 }}>
+                  <Text style={styles.sumLabel}>
+                    {orderType === "DELIVERY"
+                      ? "Driver Tip (100% to driver)"
+                      : "Kitchen Tip (Optional)"}
+                  </Text>
+                  <View style={styles.toggleRow}>
+                    {([0, 10, 15, 20] as const).map((pct) => (
+                      <TouchableOpacity
+                        key={pct}
+                        onPress={() => setTipPct(pct)}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 6,
+                          borderRadius: 8,
+                          alignItems: "center",
+                          backgroundColor:
+                            tipPct === pct
+                              ? KWALITY_COLORS.champagne
+                              : "rgba(255,255,255,0.12)",
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            fontWeight: "800",
+                            color: tipPct === pct ? KWALITY_COLORS.ink : "#FFF",
+                          }}
+                        >
+                          {pct === 0 ? "None" : `${pct}%`}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+                {tip > 0 ? (
+                  <View style={styles.sumRow}>
+                    <Text style={styles.sumLabel}>Tip</Text>
+                    <Text style={[styles.sumVal, { color: "#6EE7B7" }]}>
+                      ${tip.toFixed(2)}
+                    </Text>
+                  </View>
+                ) : null}
                 <View style={styles.sumRow}>
                   <Text style={styles.sumLabel}>CA Sales Tax (8.25%)</Text>
                   <Text style={styles.sumVal}>${tax.toFixed(2)}</Text>
@@ -838,21 +917,31 @@ export function OrderScreen() {
         >
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Live Order Tracker</Text>
-            <View style={styles.couponRow}>
+            <View style={{ gap: 8 }}>
               <TextInput
                 value={trackQuery}
                 onChangeText={setTrackQuery}
-                placeholder="Order Number (e.g. KW1084)"
+                placeholder="Order Number"
                 autoCapitalize="characters"
                 placeholderTextColor={KWALITY_COLORS.muted}
-                style={styles.inputInline}
+                style={styles.input}
               />
-              <TouchableOpacity
-                onPress={() => fetchTrackedOrder(trackQuery)}
-                style={styles.applyBtn}
-              >
-                <Text style={styles.applyBtnText}>Track</Text>
-              </TouchableOpacity>
+              <View style={styles.couponRow}>
+                <TextInput
+                  value={trackPhone}
+                  onChangeText={setTrackPhone}
+                  placeholder="Checkout Phone Number"
+                  keyboardType="phone-pad"
+                  placeholderTextColor={KWALITY_COLORS.muted}
+                  style={styles.inputInline}
+                />
+                <TouchableOpacity
+                  onPress={() => fetchTrackedOrder(trackQuery)}
+                  style={styles.applyBtn}
+                >
+                  <Text style={styles.applyBtnText}>Track</Text>
+                </TouchableOpacity>
+              </View>
             </View>
             {trackingLoading ? (
               <ActivityIndicator
@@ -894,10 +983,9 @@ export function OrderScreen() {
                   ) : null}
                   {trackedOrder.driverFirstName ? (
                     <Text style={styles.liveDriverText}>
-                      Driver {trackedOrder.driverFirstName} is handling your delivery
-                      {trackedOrder.driverLocation
-                        ? ` • Live GPS (${trackedOrder.driverLocation.lat.toFixed(3)}, ${trackedOrder.driverLocation.lng.toFixed(3)})`
-                        : ""}
+                      Driver {trackedOrder.driverFirstName} —{" "}
+                      {trackedOrder.driverStatusMessage ||
+                        "handling your delivery"}
                     </Text>
                   ) : null}
                 </View>

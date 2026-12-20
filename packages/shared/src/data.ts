@@ -2292,7 +2292,7 @@ export const INITIAL_DB: KwalityDatabase = {
     {
       id: "stf-1",
       name: "Harpreet Singh",
-      email: "owner@kwalityindiancuisines.com",
+      email: "owner@kwalitybakersfield.com",
       role: "OWNER",
       branchAccess: "ALL",
       active: true,
@@ -2300,7 +2300,7 @@ export const INITIAL_DB: KwalityDatabase = {
     {
       id: "stf-2",
       name: "Meera Nair",
-      email: "admin@kwalityindiancuisines.com",
+      email: "admin@kwalitybakersfield.com",
       role: "ADMIN",
       branchAccess: "ALL",
       active: true,
@@ -2308,7 +2308,7 @@ export const INITIAL_DB: KwalityDatabase = {
     {
       id: "stf-3",
       name: "Rohan Verma",
-      email: "calave.mgr@kwalityindiancuisines.com",
+      email: "calave.mgr@kwalitybakersfield.com",
       role: "BRANCH_MANAGER",
       branchAccess: "california-ave",
       active: true,
@@ -2316,7 +2316,7 @@ export const INITIAL_DB: KwalityDatabase = {
     {
       id: "stf-4",
       name: "Anita Gill",
-      email: "panama.mgr@kwalityindiancuisines.com",
+      email: "panama.mgr@kwalitybakersfield.com",
       role: "BRANCH_MANAGER",
       branchAccess: "panama-ln",
       active: true,

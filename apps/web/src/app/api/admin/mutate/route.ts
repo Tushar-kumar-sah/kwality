@@ -37,6 +37,35 @@ const ALLOWED_CATERING_STATUSES = new Set([
 
 const ALLOWED_BRANCHES = new Set(["california-ave", "panama-ln"]);
 
+const ALLOWED_REFUND_REASONS = new Set([
+  "requested_by_customer",
+  "duplicate",
+  "fraudulent",
+]);
+
+async function logAdminAudit(entry: {
+  action: string;
+  targetType: string;
+  targetId: string;
+  actor: string;
+  details: string;
+}) {
+  try {
+    await prisma.adminAuditLog.create({
+      data: {
+        id: `aud-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
+        action: entry.action,
+        targetType: entry.targetType,
+        targetId: entry.targetId,
+        actor: entry.actor,
+        details: entry.details,
+      },
+    });
+  } catch (err) {
+    console.error("Failed to write AdminAuditLog:", err);
+  }
+}
+
 function hashDriverPin(pin: string): string {
   const saltHex = crypto.randomBytes(16).toString("hex");
   const derivedHex = crypto.scryptSync(pin, saltHex, 64).toString("hex");
@@ -82,28 +111,54 @@ export async function POST(req: NextRequest) {
       }
 
       // Issue an actual Stripe refund when moving a Stripe-paid order to REFUNDED
+      let autoRefundStripeId: string | null = null;
+      let autoRefundCents = 0;
       if (
         nextStatus === "REFUNDED" &&
-        existingOrder.paymentStatus !== "REFUNDED" &&
-        existingOrder.paymentIntentId?.startsWith("pi_") &&
-        !existingOrder.paymentIntentId.startsWith("pi_3Qx") &&
-        !existingOrder.paymentIntentId.startsWith("pi_stripe_") &&
-        process.env.STRIPE_SECRET_KEY
+        existingOrder.paymentStatus !== "REFUNDED"
       ) {
-        try {
-          const stripe = getStripeClient();
-          await stripe.refunds.create({
-            payment_intent: existingOrder.paymentIntentId,
-            reason: "requested_by_customer",
-          });
-        } catch (err) {
-          const stripeMsg =
-            err instanceof Error ? err.message : "Stripe refund failed.";
-          if (!stripeMsg.toLowerCase().includes("already been refunded")) {
-            return NextResponse.json(
-              { error: `Stripe refund failed: ${stripeMsg}` },
-              { status: 502 }
+        const alreadyRefundedCents = Math.round(
+          (existingOrder.refundedAmount ?? 0) * 100
+        );
+        const remainingCents = Math.max(
+          0,
+          Math.round(existingOrder.total * 100) - alreadyRefundedCents
+        );
+        if (
+          remainingCents > 0 &&
+          existingOrder.paymentIntentId?.startsWith("pi_") &&
+          !existingOrder.paymentIntentId.startsWith("pi_3Qx") &&
+          !existingOrder.paymentIntentId.startsWith("pi_stripe_") &&
+          process.env.STRIPE_SECRET_KEY
+        ) {
+          try {
+            const stripe = getStripeClient();
+            const refund = await stripe.refunds.create(
+              {
+                payment_intent: existingOrder.paymentIntentId,
+                amount: remainingCents,
+                reason: "requested_by_customer",
+                metadata: {
+                  orderId: existingOrder.id,
+                  orderNumber: existingOrder.orderNumber,
+                  issuedBy: session.sub,
+                },
+              },
+              {
+                idempotencyKey: `kwality-refund-${existingOrder.id}-${alreadyRefundedCents}-${remainingCents}`,
+              }
             );
+            autoRefundStripeId = refund.id;
+            autoRefundCents = remainingCents;
+          } catch (err) {
+            const stripeMsg =
+              err instanceof Error ? err.message : "Stripe refund failed.";
+            if (!stripeMsg.toLowerCase().includes("already been refunded")) {
+              return NextResponse.json(
+                { error: `Stripe refund failed: ${stripeMsg}` },
+                { status: 502 }
+              );
+            }
           }
         }
       }
@@ -112,11 +167,42 @@ export async function POST(req: NextRequest) {
         where: { id: existingOrder.id },
         data: {
           status: nextStatus,
-          ...(nextStatus === "REFUNDED" ? { paymentStatus: "REFUNDED" } : {}),
+          ...(nextStatus === "REFUNDED"
+            ? {
+                paymentStatus: "REFUNDED",
+                refundedAmount: existingOrder.total,
+              }
+            : {}),
           ...(nextStatus === "DELIVERED" || nextStatus === "COMPLETED"
             ? { deliveredAt: new Date() }
             : {}),
         },
+      });
+
+      if (autoRefundCents > 0) {
+        await prisma.refund.create({
+          data: {
+            id: `ref-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
+            orderId: existingOrder.id,
+            stripeRefundId: autoRefundStripeId,
+            amount: Number((autoRefundCents / 100).toFixed(2)),
+            reason: "requested_by_customer",
+            note: "Status changed to REFUNDED in admin panel.",
+            issuedBy: session.sub,
+          },
+        });
+      }
+
+      await logAdminAudit({
+        action: "UPDATE_ORDER_STATUS",
+        targetType: "ORDER",
+        targetId: existingOrder.orderNumber,
+        actor: session.sub,
+        details: `${existingOrder.status} -> ${nextStatus}${
+          autoRefundCents > 0
+            ? ` (Stripe refund $${(autoRefundCents / 100).toFixed(2)})`
+            : ""
+        }`,
       });
 
       if (
@@ -537,6 +623,166 @@ export async function POST(req: NextRequest) {
           "active" = true,
           "updatedAt" = NOW()
       `;
+      break;
+    }
+
+    case "ISSUE_REFUND": {
+      const orderId = typeof body.orderId === "string" ? body.orderId.trim() : "";
+      const rawReason = String(body.reason || "requested_by_customer");
+      const reason = ALLOWED_REFUND_REASONS.has(rawReason)
+        ? rawReason
+        : "requested_by_customer";
+      const note =
+        typeof body.note === "string" ? body.note.trim().slice(0, 400) : "";
+
+      if (!orderId) {
+        return NextResponse.json({ error: "orderId is required." }, { status: 400 });
+      }
+
+      const existingOrder = await prisma.order.findUnique({ where: { id: orderId } });
+      if (!existingOrder) {
+        return NextResponse.json({ error: "Order not found." }, { status: 404 });
+      }
+      if (existingOrder.paymentStatus === "REFUNDED") {
+        return NextResponse.json(
+          { error: "This order has already been fully refunded." },
+          { status: 409 }
+        );
+      }
+
+      const totalCents = Math.round(existingOrder.total * 100);
+      const alreadyRefundedCents = Math.round(
+        (existingOrder.refundedAmount ?? 0) * 100
+      );
+      const remainingCents = Math.max(0, totalCents - alreadyRefundedCents);
+      if (remainingCents <= 0) {
+        return NextResponse.json(
+          { error: "No refundable balance remains on this order." },
+          { status: 409 }
+        );
+      }
+
+      const requestedAmount =
+        body.amount !== undefined && body.amount !== ""
+          ? Number(body.amount)
+          : remainingCents / 100;
+      if (!Number.isFinite(requestedAmount) || requestedAmount <= 0) {
+        return NextResponse.json(
+          { error: "Refund amount must be a positive dollar amount." },
+          { status: 400 }
+        );
+      }
+      const refundCents = Math.round(requestedAmount * 100);
+      if (refundCents > remainingCents) {
+        return NextResponse.json(
+          {
+            error: `Refund exceeds remaining refundable balance ($${(
+              remainingCents / 100
+            ).toFixed(2)}).`,
+          },
+          { status: 400 }
+        );
+      }
+
+      let stripeRefundId: string | null = null;
+      if (
+        existingOrder.paymentIntentId?.startsWith("pi_") &&
+        !existingOrder.paymentIntentId.startsWith("pi_3Qx") &&
+        !existingOrder.paymentIntentId.startsWith("pi_stripe_")
+      ) {
+        if (!process.env.STRIPE_SECRET_KEY) {
+          return NextResponse.json(
+            { error: "STRIPE_SECRET_KEY is not configured." },
+            { status: 503 }
+          );
+        }
+        try {
+          const stripe = getStripeClient();
+          const refund = await stripe.refunds.create(
+            {
+              payment_intent: existingOrder.paymentIntentId,
+              amount: refundCents,
+              reason: reason as "requested_by_customer" | "duplicate" | "fraudulent",
+              metadata: {
+                orderId: existingOrder.id,
+                orderNumber: existingOrder.orderNumber,
+                issuedBy: session.sub,
+                ...(note ? { note: note.slice(0, 200) } : {}),
+              },
+            },
+            {
+              idempotencyKey: `kwality-refund-${existingOrder.id}-${alreadyRefundedCents}-${refundCents}`,
+            }
+          );
+          stripeRefundId = refund.id;
+        } catch (err) {
+          return NextResponse.json(
+            {
+              error: `Stripe refund failed: ${
+                err instanceof Error ? err.message : "Unknown Stripe error"
+              }`,
+            },
+            { status: 502 }
+          );
+        }
+      }
+
+      const newRefundedCents = alreadyRefundedCents + refundCents;
+      const isFullRefund = newRefundedCents >= totalCents;
+
+      await prisma.$transaction([
+        prisma.refund.create({
+          data: {
+            id: `ref-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
+            orderId: existingOrder.id,
+            stripeRefundId,
+            amount: Number((refundCents / 100).toFixed(2)),
+            reason,
+            note: note || null,
+            issuedBy: session.sub,
+          },
+        }),
+        prisma.order.update({
+          where: { id: existingOrder.id },
+          data: {
+            refundedAmount: Number((newRefundedCents / 100).toFixed(2)),
+            ...(isFullRefund
+              ? { paymentStatus: "REFUNDED", status: "REFUNDED" }
+              : {}),
+          },
+        }),
+      ]);
+
+      await logAdminAudit({
+        action: isFullRefund ? "FULL_REFUND" : "PARTIAL_REFUND",
+        targetType: "ORDER",
+        targetId: existingOrder.orderNumber,
+        actor: session.sub,
+        details: `$${(refundCents / 100).toFixed(2)} (${reason})${
+          stripeRefundId ? ` [${stripeRefundId}]` : ""
+        }${note ? ` — ${note}` : ""}`,
+      });
+
+      void notifyCustomerOrder(
+        existingOrder.orderNumber,
+        `Refund Issued — Order #${existingOrder.orderNumber}`,
+        `A ${isFullRefund ? "full" : "partial"} refund of $${(
+          refundCents / 100
+        ).toFixed(2)} has been initiated to your original payment method (3–5 business days).`,
+        {
+          type: "ORDER_STATUS",
+          orderNumber: existingOrder.orderNumber,
+          status: isFullRefund ? "REFUNDED" : existingOrder.status,
+        }
+      );
+
+      await broadcastOrderUpdate({
+        type: "ORDER_UPDATED",
+        orderNumber: existingOrder.orderNumber,
+        orderId: existingOrder.id,
+        status: isFullRefund ? "REFUNDED" : existingOrder.status,
+        branchId: existingOrder.branchId,
+      });
       break;
     }
 

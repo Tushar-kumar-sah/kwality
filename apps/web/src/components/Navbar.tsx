@@ -32,7 +32,11 @@ export function Navbar() {
 
       {/* Main Nav matching reference mockup */}
       <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-2 sm:gap-4">
-        <Link href="/" className="shrink-0">
+        <Link
+          href="/"
+          aria-label="Kwality Indian Cuisine & Ice Cream Home"
+          className="shrink-0"
+        >
           <KwalityLogo variant="light" size="sm" />
         </Link>
 
@@ -76,7 +80,9 @@ export function Navbar() {
           </Link>
 
           <button
+            type="button"
             onClick={() => setDrawerOpen(true)}
+            aria-label={itemCount > 0 ? `Open cart (${itemCount} items)` : "Open cart"}
             className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-gradient-to-b from-[#C51C24] to-[#941118] hover:from-[#D1222A] hover:to-[#A81820] text-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer"
           >
             <ShoppingCart className="w-4 h-4" />

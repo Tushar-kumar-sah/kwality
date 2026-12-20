@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { KWALITY_SITE_URL } from "@kwality/shared";
 import {
   PolicyPageLayout,
   type PolicySection,
@@ -7,36 +8,49 @@ import {
 export const metadata: Metadata = {
   title: "Terms & Conditions | Kwality Indian Cuisine & Ice Cream",
   description:
-    "Terms of service governing online ordering, pickup, local delivery, pricing, and catering with Kwality Indian Cuisine & Ice Cream.",
+    "Terms of service governing online ordering, pickup, local delivery, pricing, promotions, and catering with Kwality Indian Cuisine & Ice Cream.",
+  alternates: { canonical: `${KWALITY_SITE_URL}/terms-and-conditions` },
+  openGraph: {
+    title: "Terms & Conditions | Kwality Indian Cuisine & Ice Cream",
+    description:
+      "Online ordering terms, delivery rules, allergen notices, and pricing for Kwality Bakersfield.",
+    url: `${KWALITY_SITE_URL}/terms-and-conditions`,
+  },
 };
 
 const SECTIONS: PolicySection[] = [
   {
     title: "Acceptance of Terms",
     paragraphs: [
-      "By accessing or placing an order through kwalityindiancuisines.com, you agree to these Terms & Conditions. These terms apply to all online pickup, local delivery, and catering inquiries submitted for our California Avenue and Panama Lane branches in Bakersfield, CA.",
+      "By accessing or placing an order through kwalitybakersfield.com, you agree to these Terms & Conditions. These terms apply to all online pickup, local delivery, table requests, and catering inquiries submitted for our California Avenue and Panama Lane branches in Bakersfield, CA.",
     ],
   },
   {
-    title: "Menu Availability & Pricing",
+    title: "Menu Availability, Pricing & Taxes",
     paragraphs: [
-      "All prices are listed in US Dollars (USD) and exclude applicable California sales tax and delivery fees shown at checkout.",
+      "All prices are listed in US Dollars (USD) and exclude applicable California sales tax (8.25%) and delivery fees shown clearly at checkout. Final item prices, modifiers, taxes, delivery fees, and promo discounts are calculated and validated on our server before Stripe payment.",
     ],
     bullets: [
-      "Dishes, portion sizes (such as 16 oz and 32 oz entrees), and seasonal flavors are subject to daily kitchen and creamery availability.",
-      "We reserve the right to update menu prices, descriptions, and promotional offers without prior notice.",
+      "Dishes, portion sizes, and ice cream flavors are subject to daily kitchen and creamery availability.",
+      "Promotional codes (such as KWALITY10) apply only to eligible orders meeting minimum subtotals before tax, cannot be combined unless stated, and may be updated or ended without prior notice.",
     ],
   },
   {
     title: "Dietary Preferences & Allergens",
     paragraphs: [
-      "Our kitchens prepare dishes containing dairy, tree nuts (including cashews, almonds, and pistachios), wheat/gluten, soy, and traditional Indian spices. While we accommodate Vegetarian and custom spice level requests carefully, cross-contact cannot be completely ruled out.",
+      "Our kitchens prepare dishes containing dairy/milk, tree nuts (including cashews, almonds, and pistachios), wheat/gluten, soy, and traditional Indian spices. While we accommodate Vegetarian and custom spice level requests carefully, a Vegetarian label does not guarantee allergen-free preparation, and cross-contact cannot be completely ruled out.",
     ],
   },
   {
-    title: "Pickup & Delivery Service",
+    title: "Pickup, Delivery & Timing",
     paragraphs: [
-      "Estimated pickup and delivery times are provided in good faith based on kitchen volume and local traffic conditions. Please ensure accurate delivery addresses, apartment numbers, gate codes, and a reachable phone number so our driver can complete delivery promptly.",
+      "Estimated pickup-ready times (typically 20–25 minutes) and delivery-arrival times (typically 30–40 minutes) are provided in good faith based on kitchen volume and local traffic conditions. Please provide complete delivery details—including apartment/unit number, city, ZIP code, optional gate codes, and a reachable phone number—so our driver can complete delivery promptly.",
+    ],
+  },
+  {
+    title: "Order Tracking Privacy & Support",
+    paragraphs: [
+      "Order tracking requires your order number paired with the phone number used at checkout or a signed confirmation link. For questions, modifications, or order issues, use the 'Send Order Help Request' button on your order confirmation/status page or call your fulfilling branch directly.",
     ],
   },
   {
@@ -52,8 +66,8 @@ export default function TermsConditionsPage() {
     <PolicyPageLayout
       badge="Terms of Service"
       title="Terms & Conditions"
-      subtitle="Clear guidelines covering online orders, Bakersfield delivery coverage, pricing, dietary notices, and website usage."
-      lastUpdated="December 2026"
+      subtitle="Clear guidelines covering online orders on kwalitybakersfield.com, Bakersfield delivery coverage, pricing, dietary notices, and website usage."
+      lastUpdated="December 20, 2026"
       currentPath="/terms-and-conditions"
       sections={SECTIONS}
     />

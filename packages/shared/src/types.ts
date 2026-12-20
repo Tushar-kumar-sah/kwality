@@ -104,6 +104,8 @@ export interface Order {
   tax: number;
   deliveryFee: number;
   discount: number;
+  tip?: number;
+  refundedAmount?: number;
   total: number;
   couponCode?: string;
   paymentStatus: "PAID" | "PENDING" | "FAILED" | "REFUNDED";
@@ -182,6 +184,28 @@ export interface StaffMember {
   active: boolean;
 }
 
+export interface RefundRecord {
+  id: string;
+  orderId: string;
+  orderNumber?: string;
+  stripeRefundId?: string;
+  amount: number;
+  reason: string;
+  note?: string;
+  issuedBy: string;
+  createdAt: string;
+}
+
+export interface AdminAuditLogRecord {
+  id: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  actor: string;
+  details: string;
+  createdAt: string;
+}
+
 export interface KwalityDatabase {
   branches: Branch[];
   menuItems: MenuItem[];
@@ -191,4 +215,6 @@ export interface KwalityDatabase {
   coupons: Coupon[];
   cateringEnquiries: CateringEnquiry[];
   staff: StaffMember[];
+  refunds?: RefundRecord[];
+  auditLogs?: AdminAuditLogRecord[];
 }

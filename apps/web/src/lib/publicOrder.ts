@@ -13,6 +13,8 @@ interface DbOrderWithItems {
   tax: number;
   deliveryFee: number;
   discount: number;
+  tip?: number | null;
+  refundedAmount?: number | null;
   total: number;
   pickedUpAt?: Date | string | null;
   deliveredAt?: Date | string | null;
@@ -32,11 +34,7 @@ interface DbOrderWithItems {
 
 export interface PublicTrackingExtra {
   driverFirstName?: string;
-  driverLocation?: {
-    lat: number;
-    lng: number;
-    lastLocationAt?: string;
-  };
+  driverStatusMessage?: string;
   pickupLocation?: {
     name: string;
     address: string;
@@ -45,6 +43,7 @@ export interface PublicTrackingExtra {
     lng: number;
     phone: string;
   };
+  trackingToken?: string;
 }
 
 export function sanitizePublicOrder(
@@ -62,6 +61,8 @@ export function sanitizePublicOrder(
   tax: number;
   deliveryFee: number;
   discount: number;
+  tip?: number | null;
+  refundedAmount?: number | null;
   total: number;
 } & PublicTrackingExtra {
   return {
@@ -76,6 +77,8 @@ export function sanitizePublicOrder(
     tax: order.tax,
     deliveryFee: order.deliveryFee,
     discount: order.discount,
+    tip: order.tip ?? 0,
+    refundedAmount: order.refundedAmount ?? 0,
     total: order.total,
     pickedUpAt: order.pickedUpAt
       ? order.pickedUpAt instanceof Date
@@ -91,8 +94,11 @@ export function sanitizePublicOrder(
       ? { deliveryPhotoUrl: order.deliveryPhotoUrl }
       : {}),
     ...(extra?.driverFirstName ? { driverFirstName: extra.driverFirstName } : {}),
-    ...(extra?.driverLocation ? { driverLocation: extra.driverLocation } : {}),
+    ...(extra?.driverStatusMessage
+      ? { driverStatusMessage: extra.driverStatusMessage }
+      : {}),
     ...(extra?.pickupLocation ? { pickupLocation: extra.pickupLocation } : {}),
+    ...(extra?.trackingToken ? { trackingToken: extra.trackingToken } : {}),
     createdAt:
       order.createdAt instanceof Date
         ? order.createdAt.toISOString()
