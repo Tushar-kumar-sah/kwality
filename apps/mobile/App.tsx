@@ -21,10 +21,14 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function MainTabs() {
   const { itemCount } = useMobileApp();
+  const [activeTab, setActiveTab] = React.useState<keyof MainTabParamList>("Home");
 
   return (
     <>
       <Tab.Navigator
+        screenListeners={({ route }) => ({
+          focus: () => setActiveTab(route.name as keyof MainTabParamList),
+        })}
         screenOptions={({ route }) => ({
           headerShown: false,
           tabBarActiveTintColor: KWALITY_COLORS.red,
@@ -76,7 +80,7 @@ function MainTabs() {
         <Tab.Screen name="Explore" component={ExploreScreen} />
       </Tab.Navigator>
 
-      <ChatbotModal />
+      <ChatbotModal hideFab={activeTab === "Order"} />
     </>
   );
 }

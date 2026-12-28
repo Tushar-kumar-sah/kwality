@@ -21,7 +21,11 @@ import {
 } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { MENU_CATEGORIES, type MenuItem } from "@kwality/shared";
+import {
+  ALLERGEN_DISCLAIMER,
+  MENU_CATEGORIES,
+  type MenuItem,
+} from "@kwality/shared";
 import { DishCardMobile } from "../components/DishCardMobile";
 import { KwalityHeader } from "../components/KwalityHeader";
 import { useMobileApp } from "../context/MobileAppContext";
@@ -164,12 +168,17 @@ export function MenuScreen() {
             <TextInput
               value={search}
               onChangeText={setSearch}
+              accessibilityLabel="Search menu dishes"
               placeholder="Search curries, chaats, biryani, kulfi..."
               placeholderTextColor={KWALITY_COLORS.muted}
               style={styles.searchInput}
             />
             {search.length > 0 ? (
-              <TouchableOpacity onPress={() => setSearch("")}>
+              <TouchableOpacity
+                onPress={() => setSearch("")}
+                accessibilityRole="button"
+                accessibilityLabel="Clear menu search"
+              >
                 <Ionicons
                   name="close-circle"
                   size={16}
@@ -188,6 +197,15 @@ export function MenuScreen() {
                 <TouchableOpacity
                   key={d}
                   onPress={() => setDiet(d)}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    d === "ALL"
+                      ? "Show all dishes"
+                      : d === "VEG"
+                      ? "Show vegetarian dishes only"
+                      : "Show non-vegetarian dishes only"
+                  }
+                  accessibilityState={{ selected: active }}
                   style={[
                     styles.dietChip,
                     active && {
@@ -231,6 +249,9 @@ export function MenuScreen() {
                 key={cat}
                 onPress={() => handleSelectCategory(cat)}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel={`Filter by ${cat}`}
+                accessibilityState={{ selected: active }}
                 style={[
                   styles.catPill,
                   active && {
@@ -267,6 +288,15 @@ export function MenuScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.sectionsContainer}
       >
+        <View style={styles.allergenBanner}>
+          <Ionicons
+            name="information-circle-outline"
+            size={15}
+            color="#9A3412"
+          />
+          <Text style={styles.allergenBannerText}>{ALLERGEN_DISCLAIMER}</Text>
+        </View>
+
         {sections.length === 0 ? (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>No dishes found</Text>
@@ -302,6 +332,9 @@ export function MenuScreen() {
                   <TouchableOpacity
                     activeOpacity={0.8}
                     onPress={() => handleToggleSection(sec.category)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${isCollapsed ? "Expand" : "Collapse"} ${sec.category} section`}
+                    accessibilityState={{ expanded: !isCollapsed }}
                     style={styles.sectionHeader}
                   >
                     <View style={styles.sectionHeaderTop}>
@@ -465,6 +498,26 @@ const styles = StyleSheet.create({
   },
   sectionsContainer: {
     paddingBottom: 140,
+  },
+  allergenBanner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 8,
+    backgroundColor: "#FFF7ED",
+    borderWidth: 1,
+    borderColor: "#FED7AA",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  allergenBannerText: {
+    flex: 1,
+    fontSize: 11,
+    lineHeight: 16,
+    color: "#7C2D12",
   },
   sectionBand: {
     paddingHorizontal: 16,

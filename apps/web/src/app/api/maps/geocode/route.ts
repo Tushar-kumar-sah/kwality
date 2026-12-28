@@ -9,6 +9,16 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
 export async function GET(req: NextRequest) {
   const placeId = req.nextUrl.searchParams.get("placeId");
   const address = req.nextUrl.searchParams.get("address");
@@ -30,7 +40,7 @@ export async function GET(req: NextRequest) {
   if (!geo) {
     return NextResponse.json(
       { error: "Unable to resolve coordinates for that address." },
-      { status: 404 }
+      { status: 404, headers: CORS_HEADERS }
     );
   }
 
@@ -53,10 +63,13 @@ export async function GET(req: NextRequest) {
     branchDistances.find((b) => !b.isOrderingPaused && b.withinRadius) ??
     branchDistances[0];
 
-  return NextResponse.json({
-    ...geo,
-    branches: branchDistances,
-    recommendedBranchId: recommended?.branchId ?? null,
-    anyWithinRadius: branchDistances.some((b) => b.withinRadius),
-  });
+  return NextResponse.json(
+    {
+      ...geo,
+      branches: branchDistances,
+      recommendedBranchId: recommended?.branchId ?? null,
+      anyWithinRadius: branchDistances.some((b) => b.withinRadius),
+    },
+    { headers: CORS_HEADERS }
+  );
 }

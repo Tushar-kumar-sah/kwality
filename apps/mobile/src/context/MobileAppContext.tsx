@@ -149,6 +149,9 @@ export function MobileAppProvider({
         if (parsed.branchId) setBranchId(parsed.branchId);
         if (parsed.orderType) setOrderType(parsed.orderType);
         if (parsed.lastOrderNumber) setLastOrderNumber(parsed.lastOrderNumber);
+        if (Array.isArray(parsed.localOrders)) {
+          setLocalOrders(parsed.localOrders.slice(0, 5));
+        }
         if (parsed.pendingCheckout?.orderNumber && parsed.pendingCheckout?.url) {
           setPendingCheckout(parsed.pendingCheckout);
         }
@@ -165,10 +168,19 @@ export function MobileAppProvider({
         branchId,
         orderType,
         lastOrderNumber,
+        localOrders: localOrders.slice(0, 5),
         pendingCheckout,
       })
     ).catch(() => {});
-  }, [items, favorites, branchId, orderType, lastOrderNumber, pendingCheckout]);
+  }, [
+    items,
+    favorites,
+    branchId,
+    orderType,
+    lastOrderNumber,
+    localOrders,
+    pendingCheckout,
+  ]);
 
   const toggleFavorite = (id: string) => {
     setFavorites((prev) =>

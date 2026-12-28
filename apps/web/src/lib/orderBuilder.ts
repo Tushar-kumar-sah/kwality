@@ -252,45 +252,85 @@ export async function createValidatedOrder(
   const tipCents = Math.round(rawTip * 100);
   const totalCents = taxableCents + taxCents + deliveryFeeCents + tipCents;
 
-  const orderCount = await prisma.order.count();
-  const nextNum = 1087 + orderCount;
-
-  const order = await prisma.order.create({
-    data: {
-      id: `ord-${Date.now()}`,
-      orderNumber: `KW${nextNum}`,
-      branchId: branch.id,
-      customerName: body.customerName || "Guest Customer",
-      customerPhone: body.customerPhone || "(661) 555-0100",
-      customerEmail: body.customerEmail || "guest@example.com",
-      orderType: isDelivery ? "DELIVERY" : "PICKUP",
-      deliveryAddress: isDelivery ? formattedDeliveryAddress : null,
-      deliveryLat,
-      deliveryLng,
-      deliveryInstructions:
-        isDelivery && typeof body.deliveryInstructions === "string"
-          ? body.deliveryInstructions.trim() || null
-          : null,
-      scheduledTime: body.scheduledTime || "ASAP",
-      subtotal: Number((subtotalCents / 100).toFixed(2)),
-      tax: Number((taxCents / 100).toFixed(2)),
-      deliveryFee: Number((deliveryFeeCents / 100).toFixed(2)),
-      discount: Number((discountCents / 100).toFixed(2)),
-      tip: Number((tipCents / 100).toFixed(2)),
-      refundedAmount: 0,
-      total: Number((totalCents / 100).toFixed(2)),
-      couponCode: appliedCoupon,
-      paymentStatus: mode === "PAID" ? "PAID" : "PENDING",
-      paymentIntentId:
-        mode === "PAID" ? `pi_stripe_${Date.now()}` : "pending_checkout",
-      status: mode === "PAID" ? "PAID" : "PAYMENT_PENDING",
-      notes: body.notes || null,
-      items: {
-        create: validatedItems,
-      },
-    },
-    include: { items: true },
+  const existingOrderNumbers = await prisma.order.findMany({
+    select: { orderNumber: true },
   });
+  let maxNum = 1086;
+  for (const row of existingOrderNumbers) {
+    const match = String(row.orderNumber || "").match(/^KW(\d+)$/i);
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (Number.isFinite(parsed) && parsed > maxNum) maxNum = parsed;
+    }
+  }
+
+  const createOrderRecord = (orderNumber: string) =>
+    prisma.order.create({
+      data: {
+        id: `ord-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+        orderNumber,
+        branchId: branch.id,
+        customerName: body.customerName || "Guest Customer",
+        customerPhone: body.customerPhone || "(661) 555-0100",
+        customerEmail: body.customerEmail || "guest@example.com",
+        orderType: isDelivery ? "DELIVERY" : "PICKUP",
+        deliveryAddress: isDelivery ? formattedDeliveryAddress : null,
+        deliveryLat,
+        deliveryLng,
+        deliveryInstructions:
+          isDelivery && typeof body.deliveryInstructions === "string"
+            ? body.deliveryInstructions.trim() || null
+            : null,
+        scheduledTime: body.scheduledTime || "ASAP",
+        subtotal: Number((subtotalCents / 100).toFixed(2)),
+        tax: Number((taxCents / 100).toFixed(2)),
+        deliveryFee: Number((deliveryFeeCents / 100).toFixed(2)),
+        discount: Number((discountCents / 100).toFixed(2)),
+        tip: Number((tipCents / 100).toFixed(2)),
+        refundedAmount: 0,
+        total: Number((totalCents / 100).toFixed(2)),
+        couponCode: appliedCoupon,
+        paymentStatus: mode === "PAID" ? "PAID" : "PENDING",
+        paymentIntentId:
+          mode === "PAID" ? `pi_stripe_${Date.now()}` : "pending_checkout",
+        status: mode === "PAID" ? "PAID" : "PAYMENT_PENDING",
+        notes: body.notes || null,
+        items: {
+          create: validatedItems,
+        },
+      },
+      include: { items: true },
+    });
+
+  let order: Awaited<ReturnType<typeof createOrderRecord>> | null = null;
+  let nextNum = maxNum + 1;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      order = await createOrderRecord(`KW${nextNum}`);
+      break;
+    } catch (err: unknown) {
+      const code =
+        err && typeof err === "object" && "code" in err
+          ? String((err as { code?: unknown }).code)
+          : "";
+      const msg = err instanceof Error ? err.message : "";
+      if (
+        (code === "P2002" || msg.includes("Unique constraint")) &&
+        attempt < 9
+      ) {
+        nextNum += 1;
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  if (!order) {
+    return {
+      error: "Could not allocate a unique order number. Please retry.",
+      status: 500 as const,
+    };
+  }
 
   if (mode === "PAID") {
     void notifyOwners(

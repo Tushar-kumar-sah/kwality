@@ -15,7 +15,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { CompositeNavigationProp } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { type MenuItem } from "@kwality/shared";
+import { SERVICE_TIMING, type MenuItem } from "@kwality/shared";
 import { resolveMedia } from "../assets/mediaMap";
 import { DishCardMobile } from "../components/DishCardMobile";
 import { KwalityHeader } from "../components/KwalityHeader";
@@ -192,6 +192,8 @@ export function HomeScreen() {
             <View style={styles.heroActions}>
               <TouchableOpacity
                 onPress={() => navigation.navigate("Order", { initialMode: "CART" })}
+                accessibilityRole="button"
+                accessibilityLabel="Order online"
                 style={styles.heroPrimaryBtn}
               >
                 <Text style={styles.heroPrimaryText}>Order Online</Text>
@@ -199,6 +201,8 @@ export function HomeScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => navigation.navigate("Menu")}
+                accessibilityRole="button"
+                accessibilityLabel="View full menu"
                 style={styles.heroSecondaryBtn}
               >
                 <Text style={styles.heroSecondaryText}>Full Menu</Text>
@@ -251,8 +255,9 @@ export function HomeScreen() {
             Fresh From Our Bakersfield Kitchens Straight to Your Door
           </Text>
           <Text style={styles.deliveryCopy}>
-            Customize spice levels, 16oz/32oz portions, and naan pairings across
-            California Avenue &amp; Panama Lane.
+            Pickup ready in {SERVICE_TIMING.PICKUP.rangeLabel} · Local delivery
+            in {SERVICE_TIMING.DELIVERY.rangeLabel}. Customize spice levels,
+            flavors, and naan pairings across California Ave &amp; Panama Ln.
           </Text>
           <TouchableOpacity
             onPress={() => navigation.navigate("Order", { initialMode: "CART" })}
@@ -316,12 +321,16 @@ export function HomeScreen() {
               <View style={styles.specArrows}>
                 <TouchableOpacity
                   onPress={handlePrevSpec}
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous specialty"
                   style={styles.arrowCircle}
                 >
                   <Ionicons name="arrow-back" size={16} color="#FFF" />
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={handleNextSpec}
+                  accessibilityRole="button"
+                  accessibilityLabel="Next specialty"
                   style={styles.arrowCircle}
                 >
                   <Ionicons name="arrow-forward" size={16} color="#FFF" />
@@ -335,8 +344,12 @@ export function HomeScreen() {
         <View style={styles.sectionBlock}>
           <View style={styles.rowBetween}>
             <Text style={styles.sectionHeading}>What&apos;s on Our Plate</Text>
-            <TouchableOpacity onPress={() => navigation.navigate("Menu")}>
-              <Text style={styles.linkText}>See All 66 →</Text>
+            <TouchableOpacity
+              onPress={() => navigation.navigate("Menu")}
+              accessibilityRole="button"
+              accessibilityLabel={`See all ${menuItems.length} menu items`}
+            >
+              <Text style={styles.linkText}>See All {menuItems.length} →</Text>
             </TouchableOpacity>
           </View>
 
@@ -438,6 +451,8 @@ export function HomeScreen() {
                 onPress={() =>
                   Linking.openURL(`tel:${b.phone.replace(/[^+\d]/g, "")}`)
                 }
+                accessibilityRole="button"
+                accessibilityLabel={`Call ${b.name}`}
                 style={styles.callCircle}
               >
                 <Ionicons name="call" size={16} color={KWALITY_COLORS.white} />

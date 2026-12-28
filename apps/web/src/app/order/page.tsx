@@ -30,6 +30,7 @@ const DeliveryMapPicker = dynamic(
 );
 import {
   INITIAL_DB,
+  SERVICE_TIMING,
   getBranchScheduleInfo,
   kwalityOrderTopic,
   subscribeKwalityRealtime,
@@ -754,7 +755,7 @@ function OrderContent() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="text-xs uppercase tracking-[0.2em] font-semibold text-[#A81820]">
-            Pickup ({scheduleInfo.timingLabel}) &amp; Local Delivery
+            Pickup ({SERVICE_TIMING.PICKUP.rangeLabel}) &amp; Local Delivery ({SERVICE_TIMING.DELIVERY.rangeLabel})
           </span>
           <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold text-[#241918]">
             Order Online
@@ -772,7 +773,7 @@ function OrderContent() {
       {canceledParam === "1" && sourceParam === "app" && (
         <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm font-medium text-amber-900">
-            Payment canceled. Return to the Kwality app to keep your bag and try again.
+            Payment canceled. Tap <strong>Done</strong> (top corner) or the button below to return to the Kwality app—your bag is still saved.
           </p>
           <a
             href="kwality://order?canceled=1"
@@ -794,6 +795,11 @@ function OrderContent() {
             <strong>{activeBranchInfo.name}</strong> ({placedOrder.orderType} •{" "}
             {placedOrder.scheduledTime}).
           </p>
+          {sourceParam === "app" && (
+            <p className="text-xs font-medium text-emerald-800">
+              Tap <strong>Done</strong> at the top corner to return to the Kwality app and view your live tracker.
+            </p>
+          )}
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <a
               href="#track"

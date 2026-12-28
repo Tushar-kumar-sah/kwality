@@ -9,6 +9,16 @@ import { broadcastKwalityEvents, KWALITY_TOPICS } from "@/lib/realtimeBroadcast"
 
 export const dynamic = "force-dynamic";
 
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
@@ -26,7 +36,7 @@ export async function POST(req: NextRequest) {
     if (!orderNumber || !message) {
       return NextResponse.json(
         { error: "Order number and a short message are required." },
-        { status: 400 }
+        { status: 400, headers: CORS_HEADERS }
       );
     }
 
@@ -37,7 +47,7 @@ export async function POST(req: NextRequest) {
     if (!order) {
       return NextResponse.json(
         { error: "No matching order was found." },
-        { status: 404 }
+        { status: 404, headers: CORS_HEADERS }
       );
     }
 
@@ -50,7 +60,7 @@ export async function POST(req: NextRequest) {
     if (!okToken && !okPhone) {
       return NextResponse.json(
         { error: "Order verification failed. Please use your confirmation link or phone number." },
-        { status: 401 }
+        { status: 401, headers: CORS_HEADERS }
       );
     }
 
@@ -76,16 +86,19 @@ export async function POST(req: NextRequest) {
       ]),
     ]);
 
-    return NextResponse.json({
-      ok: true,
-      message:
-        "Our team has been notified and will follow up using the contact details on your order.",
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        message:
+          "Our team has been notified and will follow up using the contact details on your order.",
+      },
+      { headers: CORS_HEADERS }
+    );
   } catch (err) {
     console.error("Order support error:", err);
     return NextResponse.json(
       { error: "Could not send support request right now. Please call the branch directly." },
-      { status: 500 }
+      { status: 500, headers: CORS_HEADERS }
     );
   }
 }

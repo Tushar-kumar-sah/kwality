@@ -33,6 +33,10 @@ export function KwalityHeader({ title }: { title?: string }) {
               )
             }
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={`Switch branch, currently ${
+              branchId === "california-ave" ? "California Avenue" : "Panama Lane"
+            }`}
             style={styles.branchPill}
           >
             <Ionicons name="location" size={12} color={KWALITY_COLORS.red} />
@@ -49,6 +53,10 @@ export function KwalityHeader({ title }: { title?: string }) {
           <TouchableOpacity
             onPress={() => navigation.navigate("Order", { initialMode: "CART" })}
             activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={`Open cart with ${itemCount} ${
+              itemCount === 1 ? "item" : "items"
+            }`}
             style={styles.cartButton}
           >
             <Ionicons name="cart" size={16} color={KWALITY_COLORS.white} />

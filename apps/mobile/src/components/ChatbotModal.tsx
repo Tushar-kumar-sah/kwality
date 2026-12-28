@@ -14,6 +14,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import { SERVICE_TIMING } from "@kwality/shared";
 import { resolveMedia } from "../assets/mediaMap";
 import { useMobileApp } from "../context/MobileAppContext";
 import { KWALITY_COLORS } from "../theme/kwalityTheme";
@@ -34,7 +35,8 @@ interface ChatMessage {
 const QUICK_PROMPTS = [
   "Where are you located?",
   "Best dishes & ice cream?",
-  "Track order KW1084",
+  "Pickup & delivery times?",
+  "Allergens & Veg options?",
   "Catering enquiry",
 ];
 
@@ -50,10 +52,23 @@ function localBotFallback(text: string): {
       actions: [{ label: "View Locations", href: "/locations" }],
     };
   }
-  if (lower.includes("kw")) {
+  if (lower.includes("time") || lower.includes("pickup") || lower.includes("deliver") || lower.includes("long")) {
+    return {
+      reply: `Estimated times: ASAP Pickup is ready in ${SERVICE_TIMING.PICKUP.rangeLabel}, and ASAP Delivery arrives in ${SERVICE_TIMING.DELIVERY.rangeLabel} ($3.99 fee within 8 mi of either branch).`,
+      actions: [{ label: "Order Online", href: "/order" }],
+    };
+  }
+  if (lower.includes("allergen") || lower.includes("nut") || lower.includes("dairy") || lower.includes("gluten") || lower.includes("veg")) {
     return {
       reply:
-        "You can check real-time order progress inside the Order Tracker tab using your order number (e.g., KW1084).",
+        "We offer many Vegetarian dishes, though our kitchen handles dairy, tree nuts, wheat/gluten, soy, and spices. Please confirm severe allergies directly with our staff before ordering.",
+      actions: [{ label: "Browse Menu", href: "/menu" }],
+    };
+  }
+  if (lower.includes("track") || lower.includes("order") || lower.includes("kw")) {
+    return {
+      reply:
+        "For your privacy, please check live order progress inside the Track Order tab using both your order number and checkout phone number (or your confirmation link).",
       actions: [{ label: "Track Order", href: "/order#track" }],
     };
   }
@@ -71,18 +86,19 @@ function localBotFallback(text: string): {
   };
 }
 
-export function ChatbotModal() {
-  const { apiBaseUrl, isChatOpen, setChatOpen } = useMobileApp();
+export function ChatbotModal({ hideFab = false }: { hideFab?: boolean }) {
+  const { apiBaseUrl, menuItems, isChatOpen, setChatOpen } = useMobileApp();
   const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
 
+  const [fabDismissed, setFabDismissed] = useState(false);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: "welcome",
       role: "bot",
-      text: "Namaste! I'm your Kwality Assistant. Ask me about our 66 dishes, Bakersfield locations, catering, or tracking your order!",
+      text: `Namaste! I'm your automated Kwality Assistant. Ask me about our ${menuItems.length} dishes, Bakersfield locations, timings, allergens, catering, or how to track an order!`,
       actions: [
         { label: "Explore Menu", href: "/menu" },
         { label: "Track Order", href: "/order#track" },
@@ -154,21 +170,36 @@ export function ChatbotModal() {
 
   return (
     <>
-      {/* Floating Ask Kwality Assistant Pill */}
-      <TouchableOpacity
-        activeOpacity={0.9}
-        onPress={() => setChatOpen(true)}
-        style={styles.fab}
-      >
-        <Image
-          source={resolveMedia("/images/kwality-assistant.jpg")}
-          style={styles.fabAvatar}
-        />
-        <View>
-          <Text style={styles.fabTitle}>Ask Kwality</Text>
-          <Text style={styles.fabSub}>● Assistant</Text>
+      {/* Floating Ask Kwality Assistant Pill (hidden on Order tab so checkout controls are never covered) */}
+      {!hideFab && !fabDismissed ? (
+        <View style={styles.fabWrap}>
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={() => setChatOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Open Kwality automated assistant chat"
+            style={styles.fab}
+          >
+            <Image
+              source={resolveMedia("/images/kwality-assistant.jpg")}
+              style={styles.fabAvatar}
+            />
+            <View>
+              <Text style={styles.fabTitle}>Ask Kwality</Text>
+              <Text style={styles.fabSub}>● Assistant</Text>
+            </View>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setFabDismissed(true)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel="Hide assistant button"
+            style={styles.fabDismissBtn}
+          >
+            <Ionicons name="close" size={12} color={KWALITY_COLORS.white} />
+          </TouchableOpacity>
         </View>
-      </TouchableOpacity>
+      ) : null}
 
       <Modal
         visible={isChatOpen}
@@ -196,10 +227,18 @@ export function ChatbotModal() {
               </View>
               <TouchableOpacity
                 onPress={() => setChatOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close assistant chat"
                 style={styles.closeBtn}
               >
                 <Ionicons name="close" size={20} color={KWALITY_COLORS.white} />
               </TouchableOpacity>
+            </View>
+
+            <View style={styles.disclosureBar}>
+              <Text style={styles.disclosureText}>
+                Automated assistant — please confirm severe allergies, live pricing, and active order changes with restaurant staff.
+              </Text>
             </View>
 
             <ScrollView
@@ -273,7 +312,8 @@ export function ChatbotModal() {
               <TextInput
                 value={input}
                 onChangeText={setInput}
-                placeholder="Ask about menu, order #, locations..."
+                accessibilityLabel="Type a message for Kwality Assistant"
+                placeholder="Ask about menu, timings, allergens..."
                 placeholderTextColor={KWALITY_COLORS.muted}
                 style={styles.input}
                 onSubmitEditing={() => sendMessage()}
@@ -282,6 +322,8 @@ export function ChatbotModal() {
               <TouchableOpacity
                 onPress={() => sendMessage()}
                 disabled={sending}
+                accessibilityRole="button"
+                accessibilityLabel="Send message"
                 style={styles.sendBtn}
               >
                 <Ionicons name="send" size={16} color={KWALITY_COLORS.white} />
@@ -295,10 +337,14 @@ export function ChatbotModal() {
 }
 
 const styles = StyleSheet.create({
-  fab: {
+  fabWrap: {
     position: "absolute",
-    right: 16,
+    right: 14,
     bottom: 78,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  fab: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
@@ -314,6 +360,33 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
+  },
+  fabDismissBtn: {
+    position: "absolute",
+    top: -6,
+    right: -4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: KWALITY_COLORS.ink,
+    borderWidth: 1,
+    borderColor: KWALITY_COLORS.champagne,
+    alignItems: "center",
+    justifyContent: "center",
+    elevation: 7,
+  },
+  disclosureBar: {
+    backgroundColor: "#FFF7ED",
+    borderBottomWidth: 1,
+    borderBottomColor: "#FED7AA",
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  disclosureText: {
+    fontSize: 10,
+    lineHeight: 14,
+    color: "#9A3412",
+    fontWeight: "600",
   },
   fabAvatar: {
     width: 34,

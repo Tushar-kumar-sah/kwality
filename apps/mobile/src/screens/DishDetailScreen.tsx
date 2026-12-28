@@ -17,7 +17,12 @@ import {
   type RouteProp,
 } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import type { SpiceLevel } from "@kwality/shared";
+import {
+  ALLERGEN_DISCLAIMER,
+  ICE_CREAM_FLAVORS,
+  getIceCreamFlavorRule,
+  type SpiceLevel,
+} from "@kwality/shared";
 import { resolveMedia } from "../assets/mediaMap";
 import { useMobileApp } from "../context/MobileAppContext";
 import { KWALITY_COLORS } from "../theme/kwalityTheme";
@@ -32,10 +37,13 @@ export function DishDetailScreen() {
   const { menuItems, addToCart, favorites, toggleFavorite } = useMobileApp();
 
   const item = menuItems.find((m) => m.id === route.params.itemId);
+  const flavorRule = item ? getIceCreamFlavorRule(item.id) : null;
 
   const [selectedVariation, setSelectedVariation] = useState(
     item?.variations?.[0]?.id ?? ""
   );
+  const [selectedFlavors, setSelectedFlavors] = useState<string[]>([]);
+  const [flavorError, setFlavorError] = useState<string | null>(null);
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
   const [spiceLevel, setSpiceLevel] = useState<SpiceLevel>("Medium");
   const [quantity, setQuantity] = useState(1);
@@ -100,7 +108,35 @@ export function DishDetailScreen() {
     );
   };
 
+  const toggleFlavor = (flavorName: string) => {
+    if (!flavorRule) return;
+    setFlavorError(null);
+    if (flavorRule.max === 1) {
+      setSelectedFlavors([flavorName]);
+      return;
+    }
+    setSelectedFlavors((prev) => {
+      if (prev.includes(flavorName)) {
+        return prev.filter((f) => f !== flavorName);
+      }
+      if (prev.length >= flavorRule.max) {
+        return [...prev.slice(1), flavorName];
+      }
+      return [...prev, flavorName];
+    });
+  };
+
   const handleAdd = () => {
+    if (flavorRule && selectedFlavors.length < flavorRule.min) {
+      setFlavorError(
+        flavorRule.max === 1
+          ? "Please select a flavor before adding to your order."
+          : `Please select 1–${flavorRule.max} flavors before adding to your order.`
+      );
+      return;
+    }
+    setFlavorError(null);
+
     Animated.sequence([
       Animated.timing(addScale, {
         toValue: 0.94,
@@ -115,11 +151,16 @@ export function DishDetailScreen() {
       }),
     ]).start();
 
+    const flavorVariation =
+      flavorRule && selectedFlavors.length > 0
+        ? `${flavorRule.max === 1 ? "Flavor" : "Flavors"}: ${selectedFlavors.join(", ")}`
+        : variationObj?.name;
+
     addToCart({
       menuItem: item,
       quantity,
       unitPrice,
-      variation: variationObj?.name,
+      variation: flavorVariation,
       addons: selectedAddons,
       spiceLevel: item.supportsSpiceLevel ? spiceLevel : undefined,
       specialInstructions: instructions.trim() || undefined,
@@ -146,6 +187,8 @@ export function DishDetailScreen() {
           />
           <TouchableOpacity
             onPress={() => navigation.goBack()}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
             style={styles.topBtnLeft}
           >
             <Ionicons name="arrow-back" size={20} color={KWALITY_COLORS.ink} />
@@ -153,6 +196,13 @@ export function DishDetailScreen() {
 
           <TouchableOpacity
             onPress={() => toggleFavorite(item.id)}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isFav
+                ? `Remove ${item.name} from favorites`
+                : `Add ${item.name} to favorites`
+            }
+            accessibilityState={{ selected: isFav }}
             style={styles.topBtnRight}
           >
             <Ionicons
@@ -204,6 +254,54 @@ export function DishDetailScreen() {
           <Text style={styles.price}>${item.price.toFixed(2)}</Text>
           <Text style={styles.description}>{item.description}</Text>
 
+          {/* Required Ice Cream Flavor Selector */}
+          {flavorRule ? (
+            <View style={styles.group}>
+              <View style={styles.labelRow}>
+                <Text style={styles.groupLabel}>{flavorRule.label}</Text>
+                <Text style={styles.requiredBadge}>
+                  {selectedFlavors.length}/{flavorRule.max} picked
+                </Text>
+              </View>
+              <Text style={styles.helperSub}>{flavorRule.helperText}</Text>
+              <View style={styles.chipWrap}>
+                {ICE_CREAM_FLAVORS.map((fl) => {
+                  const active = selectedFlavors.includes(fl.name);
+                  return (
+                    <TouchableOpacity
+                      key={fl.id}
+                      disabled={!fl.available}
+                      onPress={() => toggleFlavor(fl.name)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${fl.name}${fl.available ? "" : " (sold out)"}`}
+                      accessibilityState={{ selected: active, disabled: !fl.available }}
+                      style={[
+                        styles.optionChip,
+                        active && styles.optionActive,
+                        !fl.available && { opacity: 0.45 },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.optionText,
+                          active && styles.optionTextActive,
+                        ]}
+                      >
+                        {fl.name}
+                        {!fl.available ? " (Sold out)" : ""}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              {flavorError ? (
+                <Text accessibilityRole="alert" style={styles.inlineError}>
+                  {flavorError}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
           {/* Variations (16 oz / 32 oz / Scoops) */}
           {item.variations && item.variations.length > 0 ? (
             <View style={styles.group}>
@@ -215,6 +313,9 @@ export function DishDetailScreen() {
                     <TouchableOpacity
                       key={v.id}
                       onPress={() => setSelectedVariation(v.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Select ${v.name}`}
+                      accessibilityState={{ selected: active }}
                       style={[styles.optionChip, active && styles.optionActive]}
                     >
                       <Text
@@ -238,7 +339,10 @@ export function DishDetailScreen() {
           {/* Spice Level */}
           {item.supportsSpiceLevel ? (
             <View style={styles.group}>
-              <Text style={styles.groupLabel}>Spice Level</Text>
+              <View style={styles.labelRow}>
+                <Text style={styles.groupLabel}>Spice Level</Text>
+                <Text style={styles.defaultNote}>Default: Medium</Text>
+              </View>
               <View style={styles.chipWrap}>
                 {SPICE_LEVELS.map((sp) => {
                   const active = spiceLevel === sp;
@@ -246,6 +350,9 @@ export function DishDetailScreen() {
                     <TouchableOpacity
                       key={sp}
                       onPress={() => setSpiceLevel(sp)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Spice level ${sp}`}
+                      accessibilityState={{ selected: active }}
                       style={[styles.optionChip, active && styles.optionActive]}
                     >
                       <Text
@@ -274,6 +381,9 @@ export function DishDetailScreen() {
                     <TouchableOpacity
                       key={a.id}
                       onPress={() => toggleAddon(a.name)}
+                      accessibilityRole="checkbox"
+                      accessibilityLabel={`${a.name}, plus $${a.price.toFixed(2)}`}
+                      accessibilityState={{ checked: active }}
                       style={[
                         styles.addonRow,
                         active && styles.addonRowActive,
@@ -299,18 +409,29 @@ export function DishDetailScreen() {
             </View>
           ) : null}
 
+          {/* Kitchen Allergen Disclaimer */}
+          <View style={styles.allergenBox}>
+            <Ionicons
+              name="information-circle-outline"
+              size={15}
+              color={KWALITY_COLORS.burgundy}
+            />
+            <Text style={styles.allergenText}>{ALLERGEN_DISCLAIMER}</Text>
+          </View>
+
           {/* Kitchen Notes */}
           <View style={styles.group}>
             <Text style={styles.groupLabel}>Special Instructions</Text>
-              <TextInput
-                value={instructions}
-                onChangeText={setInstructions}
-                placeholder="Allergies, extra chutney, no onions..."
-                placeholderTextColor={KWALITY_COLORS.muted}
-                multiline
-                style={styles.notesInput}
-              />
-            </View>
+            <TextInput
+              value={instructions}
+              onChangeText={setInstructions}
+              accessibilityLabel={`Special instructions for ${item.name}`}
+              placeholder="Allergies, extra chutney, no onions..."
+              placeholderTextColor={KWALITY_COLORS.muted}
+              multiline
+              style={styles.notesInput}
+            />
+          </View>
         </Animated.View>
       </ScrollView>
 
@@ -319,13 +440,19 @@ export function DishDetailScreen() {
         <View style={styles.qtyBox}>
           <TouchableOpacity
             onPress={() => setQuantity((q) => Math.max(1, q - 1))}
+            accessibilityRole="button"
+            accessibilityLabel={`Decrease ${item.name} quantity`}
             style={styles.qtyBtn}
           >
             <Ionicons name="remove" size={18} color={KWALITY_COLORS.ink} />
           </TouchableOpacity>
-          <Text style={styles.qtyValue}>{quantity}</Text>
+          <Text style={styles.qtyValue} accessibilityLabel={`Quantity ${quantity}`}>
+            {quantity}
+          </Text>
           <TouchableOpacity
             onPress={() => setQuantity((q) => q + 1)}
+            accessibilityRole="button"
+            accessibilityLabel={`Increase ${item.name} quantity`}
             style={styles.qtyBtn}
           >
             <Ionicons name="add" size={18} color={KWALITY_COLORS.ink} />
@@ -336,11 +463,28 @@ export function DishDetailScreen() {
           <TouchableOpacity
             onPress={handleAdd}
             activeOpacity={0.88}
-            style={[styles.addBtn, justAdded && { backgroundColor: "#15803D" }]}
+            accessibilityRole="button"
+            accessibilityLabel={
+              justAdded
+                ? "Added to order"
+                : flavorRule && selectedFlavors.length < flavorRule.min
+                ? "Select required flavor first"
+                : `Add ${quantity} ${item.name} to order for $${lineTotal.toFixed(2)}`
+            }
+            style={[
+              styles.addBtn,
+              justAdded && { backgroundColor: "#15803D" },
+              flavorRule &&
+                selectedFlavors.length < flavorRule.min && {
+                  backgroundColor: KWALITY_COLORS.burgundyDark,
+                },
+            ]}
           >
             <Text style={styles.addBtnText}>
               {justAdded
                 ? "Added to Order ✓"
+                : flavorRule && selectedFlavors.length < flavorRule.min
+                ? "Select Flavor First"
                 : `Add to Order · $${lineTotal.toFixed(2)}`}
             </Text>
           </TouchableOpacity>
@@ -470,6 +614,48 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "800",
     color: KWALITY_COLORS.ink,
+  },
+  labelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  requiredBadge: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: KWALITY_COLORS.red,
+  },
+  defaultNote: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: KWALITY_COLORS.muted,
+  },
+  helperSub: {
+    fontSize: 12,
+    color: KWALITY_COLORS.muted,
+  },
+  inlineError: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: KWALITY_COLORS.red,
+  },
+  allergenBox: {
+    marginTop: 10,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 7,
+    backgroundColor: "#FFF7ED",
+    borderWidth: 1,
+    borderColor: "#FED7AA",
+    borderRadius: 12,
+    padding: 11,
+  },
+  allergenText: {
+    flex: 1,
+    fontSize: 11,
+    lineHeight: 16,
+    color: "#7C2D12",
   },
   chipWrap: {
     flexDirection: "row",

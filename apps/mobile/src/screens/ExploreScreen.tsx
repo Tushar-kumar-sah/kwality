@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -12,10 +12,13 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useRoute, type RouteProp } from "@react-navigation/native";
+import { ALLERGEN_DISCLAIMER, KWALITY_SUPPORT_EMAIL } from "@kwality/shared";
 import { resolveMedia } from "../assets/mediaMap";
 import { KwalityHeader } from "../components/KwalityHeader";
 import { useMobileApp } from "../context/MobileAppContext";
 import { KWALITY_COLORS } from "../theme/kwalityTheme";
+import type { MainTabParamList } from "../types/navigation";
 
 const ABOUT_POSTERS = [
   { id: 1, path: "/images/about-gallery/kwality-showcase-10.jpg", title: "A Celebration of Indian Flavors" },
@@ -40,39 +43,46 @@ const POLICY_DOCS: Record<
   privacy: {
     title: "Privacy Policy",
     body: [
+      "Last updated: December 20, 2026.",
       "We collect only the contact details, delivery address, and order items required to prepare, fulfill, and support your direct orders.",
-      "Payment transactions are processed securely through our payment provider; card details are never stored on our servers.",
-      "We never sell personal information. For privacy requests, contact info@kwalityindiancuisines.com.",
+      "Payments are processed securely by Stripe; card numbers are never stored on our servers. We use Google Maps/OpenStreetMap for address lookup and delivery zones, and Supabase/Firebase for real-time order updates and notifications.",
+      `We never sell personal information. For privacy requests, contact ${KWALITY_SUPPORT_EMAIL}.`,
     ],
   },
   terms: {
     title: "Terms & Conditions",
     body: [
-      "Prices are listed in USD and exclude applicable California sales tax and delivery fees.",
-      "Menu dishes, 16oz/32oz portions, and creamery flavors are subject to daily availability.",
-      "Our kitchens handle dairy, tree nuts (cashews, almonds, pistachios), wheat/gluten, soy, and Indian spices.",
+      "Last updated: December 20, 2026.",
+      "Prices are listed in USD and exclude applicable California sales tax (8.25%) and delivery fees ($3.99 within 8 miles of either Bakersfield branch).",
+      "Menu dishes, 16oz/32oz portions, and creamery flavors are subject to daily availability. Include apartment/suite numbers and gate codes in delivery fields.",
+      ALLERGEN_DISCLAIMER,
     ],
   },
   refund: {
     title: "Refund / Cancellation Policy",
     body: [
+      "Last updated: December 20, 2026.",
       "Please call California Ave (+1 661-447-4088) or Panama Ln (+1 661-501-1317) immediately to cancel before cooking begins for a full refund.",
-      "For missing or incorrect items on direct orders, contact the fulfilling branch within 2 hours for a replacement or refund.",
+      "For missing or incorrect items on direct orders, contact the fulfilling branch within 2 hours or use the 'Need help with this order?' form inside Order Tracker.",
       "Catering orders canceled 48+ hours prior qualify for a full deposit refund.",
     ],
   },
   contact: {
     title: "Contact Kwality Bakersfield",
     body: [
-      "California Ave: 5625 California Ave, Suite 200, Bakersfield, CA 93309 · +1 661-447-4088",
-      "Panama Lane: 3541 Panama Ln #100, Bakersfield, CA 93313 · +1 661-501-1317",
-      "Email: info@kwalityindiancuisines.com",
+      "California Ave: 5625 California Ave, Suite 200, Bakersfield, CA 93309 · +1 661-447-4088 (11:00 AM – 10:00 PM daily)",
+      "Panama Lane: 3541 Panama Ln #100, Bakersfield, CA 93313 · +1 661-501-1317 (11:00 AM – 10:30 PM daily)",
+      `Email: ${KWALITY_SUPPORT_EMAIL}`,
     ],
   },
 };
 
 export function ExploreScreen() {
+  const route = useRoute<RouteProp<MainTabParamList, "Explore">>();
   const { apiBaseUrl, branchId } = useMobileApp();
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const cateringYRef = useRef<number>(0);
+
   const [posterIdx, setPosterIdx] = useState<number | null>(null);
   const [activePolicy, setActivePolicy] = useState<PolicyKey | null>(null);
 
@@ -81,15 +91,38 @@ export function ExploreScreen() {
   const [catPhone, setCatPhone] = useState("");
   const [catEmail, setCatEmail] = useState("");
   const [catEvent, setCatEvent] = useState("");
+  const [catDate, setCatDate] = useState("");
   const [catGuests, setCatGuests] = useState("50");
+  const [catNotes, setCatNotes] = useState("");
   const [catSent, setCatSent] = useState(false);
+  const [catError, setCatError] = useState<string | null>(null);
   const [catSubmitting, setCatSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (route.params?.initialSection === "CATERING") {
+      const t = setTimeout(() => {
+        scrollRef.current?.scrollTo({
+          y: Math.max(0, cateringYRef.current - 12),
+          animated: true,
+        });
+      }, 150);
+      return () => clearTimeout(t);
+    }
+    if (route.params?.initialSection === "GALLERY") {
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+    }
+  }, [route.params?.initialSection]);
+
   const submitCatering = async () => {
-    if (!catName.trim() || !catPhone.trim() || catSubmitting) return;
+    if (catSubmitting) return;
+    if (!catName.trim() || catPhone.replace(/\D/g, "").length < 10) {
+      setCatError("Please enter your full name and a valid 10-digit phone number.");
+      return;
+    }
+    setCatError(null);
     setCatSubmitting(true);
     try {
-      await fetch(`${apiBaseUrl}/api/catering`, {
+      const res = await fetch(`${apiBaseUrl}/api/catering`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -97,15 +130,22 @@ export function ExploreScreen() {
           phone: catPhone.trim(),
           email: catEmail.trim(),
           eventType: catEvent.trim() || "Family Celebration",
+          eventDate: catDate.trim(),
           guestCount: Number(catGuests) || 50,
+          notes: catNotes.trim(),
           branchId,
         }),
       });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setCatError(d.error || "Unable to submit catering enquiry right now. Please call us directly.");
+        return;
+      }
+      setCatSent(true);
     } catch {
-      // gracefully show confirmation in offline demo mode
+      setCatError("Network error. Please check your connection or call our Bakersfield locations.");
     } finally {
       setCatSubmitting(false);
-      setCatSent(true);
     }
   };
 
@@ -114,7 +154,9 @@ export function ExploreScreen() {
       <KwalityHeader title="Explore" />
 
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scrollContent}
       >
         {/* About Kwality & Gallery Posters */}
@@ -148,7 +190,12 @@ export function ExploreScreen() {
         </View>
 
         {/* Catering Inquiry Card */}
-        <View style={styles.card}>
+        <View
+          onLayout={(e) => {
+            cateringYRef.current = e.nativeEvent.layout.y;
+          }}
+          style={styles.card}
+        >
           <Text style={styles.cardEyebrow}>Weddings · Corporate · Parties</Text>
           <Text style={styles.cardTitle}>Request Catering Quote</Text>
           {catSent ? (
@@ -170,6 +217,7 @@ export function ExploreScreen() {
               <TextInput
                 value={catName}
                 onChangeText={setCatName}
+                accessibilityLabel="Full name for catering enquiry"
                 placeholder="Your Full Name *"
                 placeholderTextColor={KWALITY_COLORS.muted}
                 style={styles.input}
@@ -177,6 +225,7 @@ export function ExploreScreen() {
               <TextInput
                 value={catPhone}
                 onChangeText={setCatPhone}
+                accessibilityLabel="Phone number for catering enquiry"
                 placeholder="Phone Number *"
                 keyboardType="phone-pad"
                 placeholderTextColor={KWALITY_COLORS.muted}
@@ -185,8 +234,10 @@ export function ExploreScreen() {
               <TextInput
                 value={catEmail}
                 onChangeText={setCatEmail}
+                accessibilityLabel="Email address for catering enquiry"
                 placeholder="Email Address"
                 keyboardType="email-address"
+                autoCapitalize="none"
                 placeholderTextColor={KWALITY_COLORS.muted}
                 style={styles.input}
               />
@@ -194,6 +245,7 @@ export function ExploreScreen() {
                 <TextInput
                   value={catEvent}
                   onChangeText={setCatEvent}
+                  accessibilityLabel="Event type"
                   placeholder="Event Type"
                   placeholderTextColor={KWALITY_COLORS.muted}
                   style={[styles.input, { flex: 1 }]}
@@ -201,15 +253,40 @@ export function ExploreScreen() {
                 <TextInput
                   value={catGuests}
                   onChangeText={setCatGuests}
+                  accessibilityLabel="Estimated guest count"
                   placeholder="Guests"
                   keyboardType="numeric"
                   placeholderTextColor={KWALITY_COLORS.muted}
                   style={[styles.input, { width: 90 }]}
                 />
               </View>
+              <TextInput
+                value={catDate}
+                onChangeText={setCatDate}
+                accessibilityLabel="Preferred event date"
+                placeholder="Event Date (optional, e.g. Jan 18, 2027)"
+                placeholderTextColor={KWALITY_COLORS.muted}
+                style={styles.input}
+              />
+              <TextInput
+                value={catNotes}
+                onChangeText={setCatNotes}
+                accessibilityLabel="Menu notes and dietary requests"
+                placeholder="Menu preferences, dietary notes, or live chaat/kulfi counter..."
+                placeholderTextColor={KWALITY_COLORS.muted}
+                multiline
+                style={[styles.input, { minHeight: 68, textAlignVertical: "top" }]}
+              />
+              {catError ? (
+                <Text accessibilityRole="alert" style={styles.catErrorText}>
+                  {catError}
+                </Text>
+              ) : null}
               <TouchableOpacity
                 onPress={submitCatering}
                 disabled={catSubmitting}
+                accessibilityRole="button"
+                accessibilityLabel="Submit catering enquiry"
                 style={styles.submitBtn}
               >
                 {catSubmitting ? (
@@ -296,6 +373,8 @@ export function ExploreScreen() {
         <View style={styles.lightbox}>
           <TouchableOpacity
             onPress={() => setPosterIdx(null)}
+            accessibilityRole="button"
+            accessibilityLabel="Close image preview"
             style={styles.closeLightBtn}
           >
             <Ionicons name="close" size={24} color="#FFF" />
@@ -329,7 +408,11 @@ export function ExploreScreen() {
               <Text style={styles.policyModalTitle}>
                 {activePolicy ? POLICY_DOCS[activePolicy].title : ""}
               </Text>
-              <TouchableOpacity onPress={() => setActivePolicy(null)}>
+              <TouchableOpacity
+                onPress={() => setActivePolicy(null)}
+                accessibilityRole="button"
+                accessibilityLabel="Close policy dialog"
+              >
                 <Ionicons name="close" size={22} color={KWALITY_COLORS.ink} />
               </TouchableOpacity>
             </View>
@@ -436,6 +519,11 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     alignItems: "center",
     marginTop: 4,
+  },
+  catErrorText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: KWALITY_COLORS.red,
   },
   submitBtnText: {
     color: "#FFF",

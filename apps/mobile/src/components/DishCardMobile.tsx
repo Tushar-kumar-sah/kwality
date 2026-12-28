@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import type { MenuItem } from "@kwality/shared";
+import { getIceCreamFlavorRule, type MenuItem } from "@kwality/shared";
 import { resolveMedia } from "../assets/mediaMap";
 import { useMobileApp } from "../context/MobileAppContext";
 import { KWALITY_COLORS, type CategoryThemeStyle } from "../theme/kwalityTheme";
@@ -34,6 +34,7 @@ export function DishCardMobile({
   const { addToCart, favorites, toggleFavorite } = useMobileApp();
   const [added, setAdded] = useState(false);
   const isFav = favorites.includes(item.id);
+  const requiresFlavor = Boolean(getIceCreamFlavorRule(item.id));
 
   const pressScale = useRef(new Animated.Value(1)).current;
   const imageScale = useRef(new Animated.Value(1)).current;
@@ -127,6 +128,10 @@ export function DishCardMobile({
   };
 
   const handleQuickAdd = () => {
+    if (requiresFlavor) {
+      handleCardPress();
+      return;
+    }
     Animated.sequence([
       Animated.timing(addScale, {
         toValue: 0.88,
@@ -219,6 +224,13 @@ export function DishCardMobile({
           <TouchableOpacity
             onPress={handleToggleFav}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isFav
+                ? `Remove ${item.name} from favorites`
+                : `Add ${item.name} to favorites`
+            }
+            accessibilityState={{ selected: isFav }}
             style={styles.heartBtn}
           >
             <Animated.View style={{ transform: [{ scale: heartScale }] }}>
@@ -258,11 +270,19 @@ export function DishCardMobile({
               },
             ]}
           >
-            <View>
+            <View style={{ flexShrink: 1, paddingRight: 8 }}>
               <Text style={[styles.price, { color: textColor }]}>
                 ${item.price.toFixed(2)}
               </Text>
-              {item.variations && item.variations.length > 1 ? (
+              {requiresFlavor ? (
+                <Text style={[styles.sizeNote, { color: mutedColor }]}>
+                  Flavor required
+                </Text>
+              ) : item.supportsSpiceLevel ? (
+                <Text style={[styles.sizeNote, { color: mutedColor }]}>
+                  Quick-add: Medium
+                </Text>
+              ) : item.variations && item.variations.length > 1 ? (
                 <Text style={[styles.sizeNote, { color: mutedColor }]}>
                   {item.variations.length} sizes
                 </Text>
@@ -273,6 +293,14 @@ export function DishCardMobile({
               <TouchableOpacity
                 onPress={handleQuickAdd}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  requiresFlavor
+                    ? `Choose flavor for ${item.name}`
+                    : added
+                    ? `${item.name} added to order`
+                    : `Quick add ${item.name} to order`
+                }
                 style={[
                   styles.addBtn,
                   {
@@ -285,7 +313,9 @@ export function DishCardMobile({
                 ]}
               >
                 <Ionicons
-                  name={added ? "checkmark" : "add"}
+                  name={
+                    added ? "checkmark" : requiresFlavor ? "options" : "add"
+                  }
                   size={15}
                   color={added || !isDark ? KWALITY_COLORS.white : KWALITY_COLORS.ink}
                 />
@@ -298,7 +328,7 @@ export function DishCardMobile({
                     },
                   ]}
                 >
-                  {added ? "Added" : "Add"}
+                  {added ? "Added" : requiresFlavor ? "Choose Flavor" : "Add"}
                 </Text>
               </TouchableOpacity>
             </Animated.View>

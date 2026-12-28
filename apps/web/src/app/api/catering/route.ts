@@ -3,6 +3,16 @@ import { prisma } from "@kwality/shared/prisma";
 import { notifyOwners } from "@/lib/pushNotifications";
 import { broadcastKwalityEvents, KWALITY_TOPICS } from "@/lib/realtimeBroadcast";
 
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
 export async function POST(req: NextRequest) {
   const body = await req.json();
 
@@ -35,5 +45,8 @@ export async function POST(req: NextRequest) {
     ]),
   ]);
 
-  return NextResponse.json({ enquiry }, { status: 201 });
+  return NextResponse.json(
+    { enquiry },
+    { status: 201, headers: CORS_HEADERS }
+  );
 }

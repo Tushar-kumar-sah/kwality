@@ -15,7 +15,10 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.kwality.bakersfield",
-      "googleServicesFile": "./GoogleService-Info.plist"
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Kwality uses your location to drop an accurate delivery pin and verify you are inside our Bakersfield delivery zone."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -26,6 +29,10 @@
       },
       "package": "com.kwality.bakersfield",
       "googleServicesFile": "./google-services.json",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {

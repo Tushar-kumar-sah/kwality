@@ -11,6 +11,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import { SERVICE_TIMING } from "@kwality/shared";
 import { resolveMedia } from "../assets/mediaMap";
 import { KwalityHeader } from "../components/KwalityHeader";
 import { useMobileApp } from "../context/MobileAppContext";
@@ -18,7 +19,7 @@ import { KWALITY_COLORS } from "../theme/kwalityTheme";
 import type { MainTabParamList } from "../types/navigation";
 
 export function LocationsScreen() {
-  const { branches, setBranchId } = useMobileApp();
+  const { branches, setBranchId, setOrderType } = useMobileApp();
   const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
 
   return (
@@ -76,8 +77,9 @@ export function LocationsScreen() {
                     color={KWALITY_COLORS.red}
                   />
                   <Text style={styles.infoText}>
-                    Delivery within {b.deliveryRadiusMiles} mi · $
-                    {b.deliveryFee.toFixed(2)} fee
+                    Pickup ready: {SERVICE_TIMING.PICKUP.rangeLabel} · Delivery:{" "}
+                    {SERVICE_TIMING.DELIVERY.rangeLabel} ({b.deliveryRadiusMiles}{" "}
+                    mi · ${b.deliveryFee.toFixed(2)} fee)
                   </Text>
                 </View>
 
@@ -87,6 +89,8 @@ export function LocationsScreen() {
                       setBranchId(b.id);
                       navigation.navigate("Menu");
                     }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Order menu from ${b.name}`}
                     style={styles.primaryBtn}
                   >
                     <Text style={styles.primaryBtnText}>Order From Here</Text>
@@ -96,6 +100,8 @@ export function LocationsScreen() {
                     onPress={() =>
                       Linking.openURL(`tel:${b.phone.replace(/[^+\d]/g, "")}`)
                     }
+                    accessibilityRole="button"
+                    accessibilityLabel={`Call ${b.name}`}
                     style={styles.outlineBtn}
                   >
                     <Ionicons
@@ -108,6 +114,8 @@ export function LocationsScreen() {
 
                   <TouchableOpacity
                     onPress={() => Linking.openURL(b.mapsUrl)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Get directions to ${b.name}`}
                     style={styles.outlineBtn}
                   >
                     <Ionicons
@@ -121,16 +129,28 @@ export function LocationsScreen() {
 
                 <View style={styles.partnerRow}>
                   <TouchableOpacity
-                    onPress={() => Linking.openURL(b.uberEatsUrl)}
+                    onPress={() => {
+                      setBranchId(b.id);
+                      setOrderType("PICKUP");
+                      navigation.navigate("Order", { initialMode: "CART" });
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Direct pickup order at ${b.name}`}
                     style={styles.partnerChip}
                   >
-                    <Text style={styles.partnerText}>Uber Eats ↗</Text>
+                    <Text style={styles.partnerText}>Direct Pickup →</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    onPress={() => Linking.openURL(b.doordashUrl)}
+                    onPress={() => {
+                      setBranchId(b.id);
+                      setOrderType("DELIVERY");
+                      navigation.navigate("Order", { initialMode: "CART" });
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Direct delivery order from ${b.name}`}
                     style={styles.partnerChip}
                   >
-                    <Text style={styles.partnerText}>DoorDash ↗</Text>
+                    <Text style={styles.partnerText}>Local Delivery →</Text>
                   </TouchableOpacity>
                 </View>
               </View>

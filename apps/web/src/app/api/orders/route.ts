@@ -14,6 +14,16 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const PUBLIC_GET_CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: PUBLIC_GET_CORS_HEADERS });
+}
+
 const LIVE_TRACK_STATUSES = new Set([
   "DRIVER_ASSIGNED",
   "PICKED_UP",
@@ -38,7 +48,10 @@ export async function GET(req: NextRequest) {
           error:
             "For your privacy, please enter the phone number used at checkout or open your signed order confirmation link.",
         },
-        { status: 401, headers: { "Cache-Control": "no-store" } }
+        {
+          status: 401,
+          headers: { ...PUBLIC_GET_CORS_HEADERS, "Cache-Control": "no-store" },
+        }
       );
     }
 
@@ -51,7 +64,10 @@ export async function GET(req: NextRequest) {
     if (!found) {
       return NextResponse.json(
         { error: "No matching order was found. Please check your details." },
-        { status: 404, headers: { "Cache-Control": "no-store" } }
+        {
+          status: 404,
+          headers: { ...PUBLIC_GET_CORS_HEADERS, "Cache-Control": "no-store" },
+        }
       );
     }
 
@@ -73,7 +89,10 @@ export async function GET(req: NextRequest) {
       // Return generic message to prevent order-number enumeration
       return NextResponse.json(
         { error: "No matching order was found. Please check your order number and phone number." },
-        { status: 404, headers: { "Cache-Control": "no-store" } }
+        {
+          status: 404,
+          headers: { ...PUBLIC_GET_CORS_HEADERS, "Cache-Control": "no-store" },
+        }
       );
     }
 
@@ -114,7 +133,7 @@ export async function GET(req: NextRequest) {
     // Never expose customer PII, Stripe IDs, or exact driver GPS coordinates publicly
     return NextResponse.json(
       { order: sanitizePublicOrder(found, extra) },
-      { headers: { "Cache-Control": "no-store" } }
+      { headers: { ...PUBLIC_GET_CORS_HEADERS, "Cache-Control": "no-store" } }
     );
   }
 

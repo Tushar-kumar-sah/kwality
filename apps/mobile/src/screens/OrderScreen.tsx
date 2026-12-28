@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as WebBrowser from "expo-web-browser";
 import {
   useNavigation,
   useRoute,
@@ -20,11 +21,15 @@ import {
 } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import {
+  getBranchScheduleInfo,
   kwalityOrderTopic,
   subscribeKwalityRealtime,
+  type BranchId,
+  type Coupon,
   type Order,
 } from "@kwality/shared";
 import { resolveMedia } from "../assets/mediaMap";
+import { DeliveryMapPickerMobile } from "../components/DeliveryMapPickerMobile";
 import { KwalityHeader } from "../components/KwalityHeader";
 import { useMobileApp } from "../context/MobileAppContext";
 import { KWALITY_COLORS } from "../theme/kwalityTheme";
@@ -50,12 +55,47 @@ function getStageIndex(status: string): number {
   return 0;
 }
 
+const HELP_ISSUES = [
+  "Order modification or cancellation",
+  "Delivery address or gate code update",
+  "Missing or incorrect item",
+  "ETA / status question",
+];
+
+interface FieldErrors {
+  customerName?: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  deliveryAddress?: string;
+  deliveryCity?: string;
+  deliveryZip?: string;
+  zone?: string;
+}
+
+function parseAddressParts(formatted: string): {
+  street: string;
+  city: string;
+  zip: string;
+} {
+  const parts = formatted.split(",").map((p) => p.trim());
+  const street = parts[0] || formatted;
+  const city = parts[1] || "";
+  const stateZip = parts[2] || "";
+  const zipMatch = stateZip.match(/\b(\d{5}(?:-\d{4})?)\b/);
+  return {
+    street,
+    city,
+    zip: zipMatch ? zipMatch[1] : "",
+  };
+}
+
 export function OrderScreen() {
   const route = useRoute<RouteProp<MainTabParamList, "Order">>();
   const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
   const {
     apiBaseUrl,
     branches,
+    menuItems,
     coupons,
     branchId,
     setBranchId,
@@ -77,31 +117,54 @@ export function OrderScreen() {
     route.params?.initialMode ?? "CART"
   );
 
+  const scheduleInfo = useMemo(
+    () => getBranchScheduleInfo(branchId, orderType),
+    [branchId, orderType]
+  );
+
   // Checkout state
   const [couponInput, setCouponInput] = useState("");
-  const [appliedCode, setAppliedCode] = useState<string | null>(null);
-  const [tipPct, setTipPct] = useState<0 | 10 | 15 | 20>(15);
+  const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
+  const [couponFeedback, setCouponFeedback] = useState<{
+    kind: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [tipMode, setTipMode] = useState<"0" | "10" | "15" | "20" | "custom">("15");
+  const [customTipInput, setCustomTipInput] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [deliveryUnit, setDeliveryUnit] = useState("");
+  const [deliveryCity, setDeliveryCity] = useState("Bakersfield");
+  const [deliveryZip, setDeliveryZip] = useState("");
+  const [deliveryInstructions, setDeliveryInstructions] = useState("");
   const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
   const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
+  const [mapOpen, setMapOpen] = useState(true);
+  const [geocodingAddr, setGeocodingAddr] = useState(false);
+  const [scheduledTime, setScheduledTime] = useState<string>(
+    scheduleInfo.slots[0]?.value ?? ""
+  );
   const [addrSuggestions, setAddrSuggestions] = useState<
     Array<{ placeId: string; text: string }>
   >([]);
   const [branchDistances, setBranchDistances] = useState<
     Array<{
-      branchId: "california-ave" | "panama-ln";
+      branchId: BranchId;
       shortName: string;
       distanceMiles: number;
+      deliveryRadiusMiles?: number;
       withinRadius: boolean;
+      isOrderingPaused?: boolean;
     }>
   >([]);
-  const [recommendedBranchId, setRecommendedBranchId] = useState<
-    "california-ave" | "panama-ln" | null
-  >(null);
+  const [recommendedBranchId, setRecommendedBranchId] = useState<BranchId | null>(
+    null
+  );
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   // Tracker state — empty by default (no exposed demo record)
@@ -128,37 +191,170 @@ export function OrderScreen() {
   const [trackingLoading, setTrackingLoading] = useState(false);
   const [trackError, setTrackError] = useState<string | null>(null);
 
+  // Self-service "Need help with this order?" form state
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpIssue, setHelpIssue] = useState(HELP_ISSUES[0]);
+  const [helpMessage, setHelpMessage] = useState("");
+  const [helpSending, setHelpSending] = useState(false);
+  const [helpStatus, setHelpStatus] = useState<{
+    kind: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  // Hydrate last placed order & tracking token once AsyncStorage loads (never overrides manual input)
+  const hydratedTrackerRef = useRef(false);
+  useEffect(() => {
+    if (hydratedTrackerRef.current) return;
+    if (localOrders.length === 0 && !lastOrderNumber) return;
+    hydratedTrackerRef.current = true;
+    if (!trackQuery && lastOrderNumber) {
+      setTrackQuery(lastOrderNumber);
+    }
+    if (!trackedOrder && localOrders[0]) {
+      const first = localOrders[0] as Order & { trackingToken?: string };
+      setTrackedOrder(first);
+      if (first.trackingToken && !trackingToken) {
+        setTrackingToken(first.trackingToken);
+      }
+    }
+  }, [lastOrderNumber, localOrders, trackQuery, trackedOrder, trackingToken]);
+
   useEffect(() => {
     if (route.params?.initialMode) {
       setMode(route.params.initialMode);
     }
   }, [route.params?.initialMode]);
 
+  // Keep scheduledTime aligned whenever branch or pickup/delivery changes
+  useEffect(() => {
+    const valid = scheduleInfo.slots.some((s) => s.value === scheduledTime);
+    if (!valid && scheduleInfo.slots[0]) {
+      setScheduledTime(scheduleInfo.slots[0].value);
+    }
+  }, [scheduleInfo.slots, scheduledTime]);
+
+  // Re-validate coupon eligibility when subtotal or branch changes
+  useEffect(() => {
+    if (!appliedCoupon) return;
+    if (
+      !appliedCoupon.active ||
+      (appliedCoupon.branchId !== "ALL" && appliedCoupon.branchId !== branchId) ||
+      subtotal < appliedCoupon.minOrder
+    ) {
+      setCouponFeedback({
+        kind: "error",
+        text: `${appliedCoupon.code} requires $${appliedCoupon.minOrder.toFixed(
+          2
+        )} minimum${
+          appliedCoupon.branchId !== "ALL"
+            ? ` at ${
+                appliedCoupon.branchId === "california-ave"
+                  ? "California Ave"
+                  : "Panama Lane"
+              }`
+            : ""
+        }. Discount removed.`,
+      });
+      setAppliedCoupon(null);
+    }
+  }, [appliedCoupon, branchId, subtotal]);
+
+  // Clear stale zone errors when toggling branch or fulfillment mode
+  useEffect(() => {
+    setFieldErrors((prev) => ({ ...prev, zone: undefined }));
+    setCheckoutError(null);
+  }, [branchId, orderType]);
+
   const activeBranch =
     branches.find((b) => b.id === branchId) ?? branches[0];
 
-  const matchedCoupon = appliedCode
-    ? coupons.find(
-        (c) =>
-          c.active &&
-          c.code.toLowerCase() === appliedCode.toLowerCase() &&
-          (c.branchId === "ALL" || c.branchId === branchId) &&
-          subtotal >= c.minOrder
-      )
-    : undefined;
+  const activeBranchDistance =
+    orderType === "DELIVERY"
+      ? branchDistances.find((b) => b.branchId === branchId)
+      : undefined;
+  const isOutOfZone = Boolean(
+    activeBranchDistance && !activeBranchDistance.withinRadius
+  );
 
-  const discount = matchedCoupon
-    ? matchedCoupon.discountType === "PERCENT"
-      ? Number((subtotal * (matchedCoupon.value / 100)).toFixed(2))
-      : matchedCoupon.value
-    : 0;
+  const hasItems = items.length > 0;
+  const discount =
+    hasItems && appliedCoupon
+      ? appliedCoupon.discountType === "PERCENT"
+        ? Number((subtotal * (appliedCoupon.value / 100)).toFixed(2))
+        : Math.min(subtotal, appliedCoupon.value)
+      : 0;
 
   const deliveryFee =
-    orderType === "DELIVERY" && items.length > 0 ? activeBranch.deliveryFee : 0;
-  const taxable = Math.max(0, subtotal - discount);
-  const tax = Number((taxable * 0.0825).toFixed(2));
-  const tip = items.length > 0 ? Number((taxable * (tipPct / 100)).toFixed(2)) : 0;
-  const total = Number((taxable + tax + deliveryFee + tip).toFixed(2));
+    hasItems && orderType === "DELIVERY" ? activeBranch.deliveryFee : 0;
+  const taxable = hasItems ? Math.max(0, subtotal - discount) : 0;
+  const tax = hasItems ? Number((taxable * 0.0825).toFixed(2)) : 0;
+  const tipRaw = hasItems
+    ? tipMode === "custom"
+      ? Math.min(500, Math.max(0, Number(customTipInput) || 0))
+      : Number((taxable * (Number(tipMode) / 100)).toFixed(2))
+    : 0;
+  const tip = Number(tipRaw.toFixed(2));
+  const total = hasItems
+    ? Number((taxable + tax + deliveryFee + tip).toFixed(2))
+    : 0;
+
+  const handleApplyCoupon = () => {
+    const code = couponInput.trim().toUpperCase();
+    if (!code) {
+      setAppliedCoupon(null);
+      setCouponFeedback({
+        kind: "error",
+        text: "Please enter a promo code before applying.",
+      });
+      return;
+    }
+    if (!hasItems) {
+      setAppliedCoupon(null);
+      setCouponFeedback({
+        kind: "error",
+        text: "Add items to your bag before applying a promo code.",
+      });
+      return;
+    }
+    const found = coupons.find(
+      (c) => c.active && c.code.toUpperCase() === code
+    );
+    if (!found) {
+      setAppliedCoupon(null);
+      setCouponFeedback({
+        kind: "error",
+        text: `Promo code "${code}" is not valid or has expired.`,
+      });
+      return;
+    }
+    if (found.branchId !== "ALL" && found.branchId !== branchId) {
+      setAppliedCoupon(null);
+      setCouponFeedback({
+        kind: "error",
+        text: `${found.code} is only valid at ${
+          found.branchId === "california-ave"
+            ? "California Avenue"
+            : "Panama Lane"
+        }.`,
+      });
+      return;
+    }
+    if (subtotal < found.minOrder) {
+      setAppliedCoupon(null);
+      setCouponFeedback({
+        kind: "error",
+        text: `${found.code} requires a subtotal of at least $${found.minOrder.toFixed(
+          2
+        )} (add $${(found.minOrder - subtotal).toFixed(2)} more).`,
+      });
+      return;
+    }
+    setAppliedCoupon(found);
+    setCouponFeedback({
+      kind: "success",
+      text: `${found.code} applied: ${found.description}. Verified server-side before charging.`,
+    });
+  };
 
   const openStripeUrl = useCallback(async (url: string): Promise<boolean> => {
     try {
@@ -166,10 +362,20 @@ export function OrderScreen() {
         window.location.href = url;
         return true;
       }
-      await Linking.openURL(url);
+      await WebBrowser.openBrowserAsync(url, {
+        dismissButtonStyle: "done",
+        showTitle: true,
+        toolbarColor: KWALITY_COLORS.burgundyDark,
+        controlsColor: KWALITY_COLORS.champagne,
+      });
       return true;
     } catch {
-      return false;
+      try {
+        await Linking.openURL(url);
+        return true;
+      } catch {
+        return false;
+      }
     }
   }, []);
 
@@ -237,7 +443,8 @@ export function OrderScreen() {
               ) {
                 setPendingCheckout(null);
                 clearCart();
-                setAppliedCode(null);
+                setAppliedCoupon(null);
+                setCouponFeedback(null);
                 setCouponInput("");
                 void registerCustomerPushToken(
                   apiBaseUrl,
@@ -380,24 +587,152 @@ export function OrderScreen() {
     return () => clearTimeout(timer);
   }, [apiBaseUrl, deliveryAddress, deliveryLat, deliveryLng, orderType]);
 
-  const handleSelectSuggestion = async (s: { placeId: string; text: string }) => {
-    setDeliveryAddress(s.text);
-    setAddrSuggestions([]);
-    try {
-      const res = await fetch(
-        `${apiBaseUrl}/api/maps/geocode?placeId=${encodeURIComponent(s.placeId)}`
-      );
-      if (!res.ok) return;
-      const geo = await res.json();
-      if (typeof geo.lat === "number" && typeof geo.lng === "number") {
-        setDeliveryLat(geo.lat);
-        setDeliveryLng(geo.lng);
-        if (geo.formattedAddress) setDeliveryAddress(geo.formattedAddress);
+  const checkAddressZone = useCallback(
+    async (
+      fullQuery: string,
+      placeId?: string,
+      coords?: { lat: number; lng: number }
+    ) => {
+      setGeocodingAddr(true);
+      setFieldErrors((prev) => ({ ...prev, zone: undefined }));
+      try {
+        const qs = coords
+          ? `lat=${encodeURIComponent(String(coords.lat))}&lng=${encodeURIComponent(
+              String(coords.lng)
+            )}`
+          : placeId
+          ? `placeId=${encodeURIComponent(placeId)}`
+          : `address=${encodeURIComponent(fullQuery)}`;
+        const res = await fetch(`${apiBaseUrl}/api/maps/geocode?${qs}`);
+        if (!res.ok) {
+          setFieldErrors((prev) => ({
+            ...prev,
+            zone: "Could not verify that address. Please check the street, city, and ZIP code.",
+          }));
+          return null;
+        }
+        const geo = await res.json();
+        if (typeof geo.lat === "number" && typeof geo.lng === "number") {
+          setDeliveryLat(geo.lat);
+          setDeliveryLng(geo.lng);
+          if (geo.formattedAddress) {
+            const parsed = parseAddressParts(geo.formattedAddress);
+            setDeliveryAddress(parsed.street);
+            if (parsed.city) setDeliveryCity(parsed.city);
+            if (parsed.zip) setDeliveryZip(parsed.zip);
+          }
+        }
+        if (Array.isArray(geo.branches)) setBranchDistances(geo.branches);
+        if (geo.recommendedBranchId) {
+          setRecommendedBranchId(geo.recommendedBranchId);
+        }
+        return geo;
+      } catch {
+        setFieldErrors((prev) => ({
+          ...prev,
+          zone: "Unable to verify delivery zone right now. Check your connection and retry.",
+        }));
+        return null;
+      } finally {
+        setGeocodingAddr(false);
       }
-      if (Array.isArray(geo.branches)) setBranchDistances(geo.branches);
-      if (geo.recommendedBranchId) setRecommendedBranchId(geo.recommendedBranchId);
+    },
+    [apiBaseUrl]
+  );
+
+  const handleMapPickCoords = useCallback(
+    (lat: number, lng: number) => {
+      setDeliveryLat(lat);
+      setDeliveryLng(lng);
+      setAddrSuggestions([]);
+      setFieldErrors((prev) => ({
+        ...prev,
+        deliveryAddress: undefined,
+        deliveryCity: undefined,
+        deliveryZip: undefined,
+        zone: undefined,
+      }));
+      void checkAddressZone("", undefined, { lat, lng });
+    },
+    [checkAddressZone]
+  );
+
+  const handleSelectSuggestion = async (s: { placeId: string; text: string }) => {
+    setAddrSuggestions([]);
+    setFieldErrors((prev) => ({
+      ...prev,
+      deliveryAddress: undefined,
+      deliveryCity: undefined,
+      deliveryZip: undefined,
+      zone: undefined,
+    }));
+    await checkAddressZone(s.text, s.placeId);
+  };
+
+  const handleCheckZoneButton = () => {
+    const query = [deliveryAddress.trim(), deliveryCity.trim(), "CA", deliveryZip.trim()]
+      .filter(Boolean)
+      .join(", ");
+    if (!deliveryAddress.trim()) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        deliveryAddress: "Enter your street address first.",
+      }));
+      return;
+    }
+    void checkAddressZone(query);
+  };
+
+  const handleSubmitHelp = async () => {
+    if (!trackedOrder || helpSending) return;
+    if (!helpMessage.trim()) {
+      setHelpStatus({
+        kind: "error",
+        text: "Please enter a brief message describing how we can help.",
+      });
+      return;
+    }
+    setHelpSending(true);
+    setHelpStatus(null);
+    try {
+      const res = await fetch(`${apiBaseUrl}/api/orders/help`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderNumber: trackedOrder.orderNumber,
+          trackingToken: trackedOrder.trackingToken || trackingToken || undefined,
+          phone: trackPhone.trim() || customerPhone.trim() || undefined,
+          issueType: helpIssue,
+          message: helpMessage.trim(),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        message?: string;
+      };
+      if (!res.ok) {
+        setHelpStatus({
+          kind: "error",
+          text:
+            data.error ||
+            "Could not send request. Please call the fulfilling branch directly.",
+        });
+        return;
+      }
+      setHelpMessage("");
+      setHelpStatus({
+        kind: "success",
+        text:
+          data.message ||
+          "Our team has been notified and will reach out shortly.",
+      });
     } catch {
-      // ignore geocode failure
+      setHelpStatus({
+        kind: "error",
+        text: "Network error. Please call California Ave or Panama Ln directly.",
+      });
+    } finally {
+      setHelpSending(false);
     }
   };
 
@@ -445,38 +780,77 @@ export function OrderScreen() {
     };
   }, [fetchTrackedOrder, mode, trackedOrder?.orderNumber, trackedOrder?.status]);
 
+  const validateCheckoutForm = (): FieldErrors => {
+    const errs: FieldErrors = {};
+    if (!customerName.trim()) {
+      errs.customerName = "Please enter your full name.";
+    }
+    const phoneDigits = customerPhone.replace(/\D/g, "");
+    if (phoneDigits.length < 10) {
+      errs.customerPhone = "Please enter a valid 10-digit phone number.";
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.trim())) {
+      errs.customerEmail = "Please enter a valid email address for your receipt.";
+    }
+    if (orderType === "DELIVERY") {
+      if (!deliveryAddress.trim()) {
+        errs.deliveryAddress = "Please enter your street address.";
+      }
+      if (!deliveryCity.trim()) {
+        errs.deliveryCity = "Please enter your city.";
+      }
+      if (!/^\d{5}(-\d{4})?$/.test(deliveryZip.trim())) {
+        errs.deliveryZip = "Please enter a valid 5-digit ZIP code.";
+      }
+      if (isOutOfZone && activeBranchDistance) {
+        errs.zone = `Outside ${activeBranch.shortName}'s ${
+          activeBranch.deliveryRadiusMiles
+        }-mile delivery zone (${activeBranchDistance.distanceMiles.toFixed(
+          1
+        )} mi away). Switch to the closer store or choose Self Pickup.`;
+      }
+    }
+    return errs;
+  };
+
   const handlePlaceOrder = async () => {
-    if (items.length === 0 || submitting) return;
+    if (items.length === 0 || submitting || submittingRef.current) return;
     if (activeBranch?.isOrderingPaused) {
       setCheckoutError(
         `${activeBranch.shortName} has temporarily paused online ordering.`
       );
       return;
     }
-    if (!customerName.trim() || !customerPhone.trim()) {
-      setCheckoutError("Please enter your name and phone number.");
-      return;
-    }
-    if (orderType === "DELIVERY" && !deliveryAddress.trim()) {
-      setCheckoutError("Please enter your Bakersfield delivery address.");
+
+    const errs = validateCheckoutForm();
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      setCheckoutError("Please fix the highlighted fields above before continuing.");
       return;
     }
 
     setCheckoutError(null);
     setSubmitting(true);
+    submittingRef.current = true;
 
     const payload = {
       branchId,
       orderType,
       customerName: customerName.trim(),
       customerPhone: customerPhone.trim(),
-      customerEmail: customerEmail.trim() || "guest@example.com",
+      customerEmail: customerEmail.trim(),
       deliveryAddress: orderType === "DELIVERY" ? deliveryAddress.trim() : "",
+      deliveryUnit: orderType === "DELIVERY" ? deliveryUnit.trim() : "",
+      deliveryCity: orderType === "DELIVERY" ? deliveryCity.trim() : "",
+      deliveryZip: orderType === "DELIVERY" ? deliveryZip.trim() : "",
+      deliveryInstructions:
+        orderType === "DELIVERY" ? deliveryInstructions.trim() : "",
+      notes: orderType === "DELIVERY" ? deliveryInstructions.trim() : "",
       ...(orderType === "DELIVERY" && deliveryLat !== null && deliveryLng !== null
         ? { deliveryLat, deliveryLng }
         : {}),
-      scheduledTime: "ASAP (30–40 mins)",
-      couponCode: matchedCoupon?.code,
+      scheduledTime: scheduledTime || scheduleInfo.slots[0]?.value || "",
+      couponCode: appliedCoupon?.code,
       tip,
       successUrl: `${apiBaseUrl}/order?session_id={CHECKOUT_SESSION_ID}&source=app`,
       cancelUrl: `${apiBaseUrl}/order?canceled=1&source=app`,
@@ -505,7 +879,8 @@ export function OrderScreen() {
       };
       if (!res.ok || !data.order || !data.url) {
         setCheckoutError(
-          data.error || `Unable to start Stripe checkout (${res.status}). Please retry.`
+          data.error ||
+            `Unable to start Stripe checkout (${res.status}). Please retry.`
         );
         return;
       }
@@ -522,12 +897,15 @@ export function OrderScreen() {
       });
       void registerCustomerPushToken(apiBaseUrl, data.order.orderNumber);
 
-      const opened = await openStripeUrl(data.url);
       setMode("TRACK");
+      const opened = await openStripeUrl(data.url);
       if (!opened) {
         setTrackError(
           "Could not open Stripe Checkout automatically. Tap 'Complete Payment in Stripe' below."
         );
+      } else if (Platform.OS !== "web" && data.sessionId) {
+        // User closed / tapped Done on the in-app Stripe browser sheet — immediately verify status
+        await fetchTrackedOrder(data.order.orderNumber, false, data.sessionId);
       }
     } catch {
       setCheckoutError(
@@ -535,6 +913,7 @@ export function OrderScreen() {
       );
     } finally {
       setSubmitting(false);
+      submittingRef.current = false;
     }
   };
 
@@ -546,6 +925,9 @@ export function OrderScreen() {
       <View style={styles.modeBar}>
         <TouchableOpacity
           onPress={() => setMode("CART")}
+          accessibilityRole="tab"
+          accessibilityLabel="Cart and checkout"
+          accessibilityState={{ selected: mode === "CART" }}
           style={[styles.modeBtn, mode === "CART" && styles.modeBtnActive]}
         >
           <Text
@@ -559,6 +941,9 @@ export function OrderScreen() {
             setMode("TRACK");
             fetchTrackedOrder(trackQuery);
           }}
+          accessibilityRole="tab"
+          accessibilityLabel="Track order"
+          accessibilityState={{ selected: mode === "TRACK" }}
           style={[styles.modeBtn, mode === "TRACK" && styles.modeBtnActive]}
         >
           <Text
@@ -572,6 +957,7 @@ export function OrderScreen() {
       {mode === "CART" ? (
         <ScrollView
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.scrollContent}
         >
           {/* Pickup vs Delivery & Branch Switcher */}
@@ -584,6 +970,11 @@ export function OrderScreen() {
                   <TouchableOpacity
                     key={t}
                     onPress={() => setOrderType(t)}
+                    accessibilityRole="radio"
+                    accessibilityLabel={
+                      t === "DELIVERY" ? "Local Delivery" : "Self Pickup"
+                    }
+                    accessibilityState={{ selected: active, checked: active }}
                     style={[styles.toggleBtn, active && styles.toggleBtnActive]}
                   >
                     <Ionicons
@@ -611,6 +1002,9 @@ export function OrderScreen() {
                   <TouchableOpacity
                     key={b.id}
                     onPress={() => setBranchId(b.id)}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Select ${b.name}`}
+                    accessibilityState={{ selected: active, checked: active }}
                     style={[
                       styles.branchChoice,
                       active && styles.branchChoiceActive,
@@ -628,6 +1022,69 @@ export function OrderScreen() {
                 );
               })}
             </View>
+
+            {/* Reconciled timing & Pacific-time open/closed status banner */}
+            <View
+              style={[
+                styles.scheduleBanner,
+                scheduleInfo.isOpenNow
+                  ? styles.scheduleBannerOpen
+                  : styles.scheduleBannerClosed,
+              ]}
+            >
+              <Ionicons
+                name="time-outline"
+                size={14}
+                color={scheduleInfo.isOpenNow ? "#166534" : "#9A3412"}
+              />
+              <Text
+                style={[
+                  styles.scheduleBannerText,
+                  { color: scheduleInfo.isOpenNow ? "#166534" : "#9A3412" },
+                ]}
+              >
+                {scheduleInfo.statusMessage}
+              </Text>
+            </View>
+
+            <View style={{ gap: 6, marginTop: 2 }}>
+              <Text style={styles.fieldLabel}>
+                {orderType === "DELIVERY"
+                  ? "Delivery Time Slot"
+                  : "Pickup Time Slot"}
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 8 }}
+              >
+                {scheduleInfo.slots.map((slot) => {
+                  const active = scheduledTime === slot.value;
+                  return (
+                    <TouchableOpacity
+                      key={slot.value}
+                      onPress={() => setScheduledTime(slot.value)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Schedule ${slot.label}`}
+                      accessibilityState={{ selected: active }}
+                      style={[
+                        styles.slotChip,
+                        active && styles.slotChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.slotChipText,
+                          active && styles.slotChipTextActive,
+                        ]}
+                      >
+                        {slot.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
           </View>
 
           {/* Cart Items */}
@@ -640,11 +1097,13 @@ export function OrderScreen() {
               />
               <Text style={styles.emptyTitle}>Your bag is empty</Text>
               <Text style={styles.emptySub}>
-                Explore our 66 Indian curries, chaats, dosas, and artisanal ice
-                creams.
+                Explore our {menuItems.length} Indian curries, chaats, dosas,
+                and artisanal ice creams.
               </Text>
               <TouchableOpacity
                 onPress={() => navigation.navigate("Menu")}
+                accessibilityRole="button"
+                accessibilityLabel="Browse full menu"
                 style={styles.browseBtn}
               >
                 <Text style={styles.browseBtnText}>Browse Menu</Text>
@@ -678,6 +1137,8 @@ export function OrderScreen() {
                     <View style={styles.qtyControl}>
                       <TouchableOpacity
                         onPress={() => updateQty(entry.key, -1)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Decrease ${entry.menuItem.name} quantity`}
                         style={styles.qtySmallBtn}
                       >
                         <Ionicons
@@ -689,6 +1150,8 @@ export function OrderScreen() {
                       <Text style={styles.qtySmallText}>{entry.quantity}</Text>
                       <TouchableOpacity
                         onPress={() => updateQty(entry.key, 1)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Increase ${entry.menuItem.name} quantity`}
                         style={styles.qtySmallBtn}
                       >
                         <Ionicons
@@ -699,6 +1162,8 @@ export function OrderScreen() {
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => removeItem(entry.key)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove ${entry.menuItem.name} from cart`}
                         style={{ marginLeft: 4 }}
                       >
                         <Ionicons
@@ -715,82 +1180,318 @@ export function OrderScreen() {
               {/* Coupon */}
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>Promo Code</Text>
+                <Text style={styles.promoHint}>
+                  Online promos are verified server-side. Active code KWALITY10
+                  gives 10% off online orders over $25 (one promo per order).
+                </Text>
                 <View style={styles.couponRow}>
                   <TextInput
                     value={couponInput}
                     onChangeText={setCouponInput}
+                    accessibilityLabel="Promo code"
                     placeholder="Enter code (e.g. KWALITY10)"
                     autoCapitalize="characters"
                     placeholderTextColor={KWALITY_COLORS.muted}
                     style={styles.inputInline}
                   />
                   <TouchableOpacity
-                    onPress={() => setAppliedCode(couponInput.trim())}
+                    onPress={handleApplyCoupon}
+                    accessibilityRole="button"
+                    accessibilityLabel="Apply promo code"
                     style={styles.applyBtn}
                   >
                     <Text style={styles.applyBtnText}>Apply</Text>
                   </TouchableOpacity>
                 </View>
-                {matchedCoupon ? (
-                  <Text style={styles.couponApplied}>
-                    ✓ {matchedCoupon.code} applied (-${discount.toFixed(2)})
+                {couponFeedback ? (
+                  <Text
+                    accessibilityRole="alert"
+                    style={
+                      couponFeedback.kind === "success"
+                        ? styles.couponApplied
+                        : styles.errorText
+                    }
+                  >
+                    {couponFeedback.kind === "success" ? "✓ " : ""}
+                    {couponFeedback.text}
                   </Text>
                 ) : null}
               </View>
 
-              {/* Guest Details */}
+              {/* Guest Details & Structured Delivery Address + Interactive Map */}
               <View style={styles.card}>
-                <Text style={styles.cardTitle}>Contact &amp; Delivery Info</Text>
-                <TextInput
-                  value={customerName}
-                  onChangeText={setCustomerName}
-                  placeholder="Full Name *"
-                  placeholderTextColor={KWALITY_COLORS.muted}
-                  style={styles.input}
-                />
-                <TextInput
-                  value={customerPhone}
-                  onChangeText={setCustomerPhone}
-                  placeholder="Phone Number *"
-                  keyboardType="phone-pad"
-                  placeholderTextColor={KWALITY_COLORS.muted}
-                  style={styles.input}
-                />
-                <TextInput
-                  value={customerEmail}
-                  onChangeText={setCustomerEmail}
-                  placeholder="Email (optional for receipt)"
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  placeholderTextColor={KWALITY_COLORS.muted}
-                  style={styles.input}
-                />
-                {orderType === "DELIVERY" ? (
-                  <View style={{ gap: 6 }}>
-                    <TextInput
-                      value={deliveryAddress}
-                      onChangeText={(val) => {
-                        setDeliveryAddress(val);
-                        setDeliveryLat(null);
-                        setDeliveryLng(null);
-                        setBranchDistances([]);
-                      }}
-                      placeholder="Bakersfield Delivery Street Address *"
-                      placeholderTextColor={KWALITY_COLORS.muted}
-                      style={styles.input}
+                <Text style={styles.cardTitle}>
+                  {orderType === "DELIVERY"
+                    ? "Contact & Delivery Details"
+                    : "Contact & Pickup Details"}
+                </Text>
+
+                {checkoutError ? (
+                  <View accessibilityRole="alert" style={styles.errorSummaryBox}>
+                    <Ionicons
+                      name="alert-circle"
+                      size={16}
+                      color={KWALITY_COLORS.red}
                     />
-                    {addrSuggestions.map((s) => (
+                    <Text style={styles.errorText}>{checkoutError}</Text>
+                  </View>
+                ) : null}
+
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>Full Name *</Text>
+                  <TextInput
+                    value={customerName}
+                    onChangeText={(val) => {
+                      setCustomerName(val);
+                      setFieldErrors((p) => ({ ...p, customerName: undefined }));
+                    }}
+                    accessibilityLabel="Full name"
+                    placeholder="Your full name"
+                    autoComplete="name"
+                    placeholderTextColor={KWALITY_COLORS.muted}
+                    style={[
+                      styles.input,
+                      fieldErrors.customerName && styles.inputInvalid,
+                    ]}
+                  />
+                  {fieldErrors.customerName ? (
+                    <Text style={styles.fieldErrorText}>
+                      {fieldErrors.customerName}
+                    </Text>
+                  ) : null}
+                </View>
+
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>Phone Number *</Text>
+                  <TextInput
+                    value={customerPhone}
+                    onChangeText={(val) => {
+                      setCustomerPhone(val);
+                      setFieldErrors((p) => ({ ...p, customerPhone: undefined }));
+                    }}
+                    accessibilityLabel="Phone number"
+                    placeholder="(661) 555-0199"
+                    keyboardType="phone-pad"
+                    autoComplete="tel"
+                    placeholderTextColor={KWALITY_COLORS.muted}
+                    style={[
+                      styles.input,
+                      fieldErrors.customerPhone && styles.inputInvalid,
+                    ]}
+                  />
+                  {fieldErrors.customerPhone ? (
+                    <Text style={styles.fieldErrorText}>
+                      {fieldErrors.customerPhone}
+                    </Text>
+                  ) : null}
+                </View>
+
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>Email Address (for receipt) *</Text>
+                  <TextInput
+                    value={customerEmail}
+                    onChangeText={(val) => {
+                      setCustomerEmail(val);
+                      setFieldErrors((p) => ({ ...p, customerEmail: undefined }));
+                    }}
+                    accessibilityLabel="Email address for receipt"
+                    placeholder="you@example.com"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoComplete="email"
+                    placeholderTextColor={KWALITY_COLORS.muted}
+                    style={[
+                      styles.input,
+                      fieldErrors.customerEmail && styles.inputInvalid,
+                    ]}
+                  />
+                  {fieldErrors.customerEmail ? (
+                    <Text style={styles.fieldErrorText}>
+                      {fieldErrors.customerEmail}
+                    </Text>
+                  ) : null}
+                </View>
+
+                {orderType === "DELIVERY" ? (
+                  <View style={{ gap: 10, marginTop: 4 }}>
+                    <View style={styles.fieldGroup}>
+                      <Text style={styles.fieldLabel}>Street Address *</Text>
+                      <TextInput
+                        value={deliveryAddress}
+                        onChangeText={(val) => {
+                          setDeliveryAddress(val);
+                          setDeliveryLat(null);
+                          setDeliveryLng(null);
+                          setBranchDistances([]);
+                          setFieldErrors((p) => ({
+                            ...p,
+                            deliveryAddress: undefined,
+                            zone: undefined,
+                          }));
+                        }}
+                        accessibilityLabel="Delivery street address"
+                        placeholder="e.g. 5625 California Ave"
+                        autoComplete="street-address"
+                        placeholderTextColor={KWALITY_COLORS.muted}
+                        style={[
+                          styles.input,
+                          fieldErrors.deliveryAddress && styles.inputInvalid,
+                        ]}
+                      />
+                      {fieldErrors.deliveryAddress ? (
+                        <Text style={styles.fieldErrorText}>
+                          {fieldErrors.deliveryAddress}
+                        </Text>
+                      ) : null}
+                      {addrSuggestions.map((s) => (
+                        <TouchableOpacity
+                          key={s.placeId}
+                          onPress={() => void handleSelectSuggestion(s)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Select address ${s.text}`}
+                          style={styles.suggestionRow}
+                        >
+                          <Ionicons
+                            name="location-outline"
+                            size={14}
+                            color={KWALITY_COLORS.red}
+                          />
+                          <Text style={styles.suggestionText} numberOfLines={1}>
+                            {s.text}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+
+                    <View style={styles.fieldGroup}>
+                      <Text style={styles.fieldLabel}>
+                        Apt / Suite / Unit (optional)
+                      </Text>
+                      <TextInput
+                        value={deliveryUnit}
+                        onChangeText={setDeliveryUnit}
+                        accessibilityLabel="Apartment, suite, or unit number"
+                        placeholder="e.g. Apt 204, Suite B"
+                        placeholderTextColor={KWALITY_COLORS.muted}
+                        style={styles.input}
+                      />
+                    </View>
+
+                    <View style={styles.twoColRow}>
+                      <View style={[styles.fieldGroup, { flex: 1.4 }]}>
+                        <Text style={styles.fieldLabel}>City *</Text>
+                        <TextInput
+                          value={deliveryCity}
+                          onChangeText={(val) => {
+                            setDeliveryCity(val);
+                            setDeliveryLat(null);
+                            setDeliveryLng(null);
+                            setFieldErrors((p) => ({
+                              ...p,
+                              deliveryCity: undefined,
+                              zone: undefined,
+                            }));
+                          }}
+                          accessibilityLabel="Delivery city"
+                          placeholder="Bakersfield"
+                          placeholderTextColor={KWALITY_COLORS.muted}
+                          style={[
+                            styles.input,
+                            fieldErrors.deliveryCity && styles.inputInvalid,
+                          ]}
+                        />
+                        {fieldErrors.deliveryCity ? (
+                          <Text style={styles.fieldErrorText}>
+                            {fieldErrors.deliveryCity}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <View style={[styles.fieldGroup, { flex: 1 }]}>
+                        <Text style={styles.fieldLabel}>ZIP Code *</Text>
+                        <TextInput
+                          value={deliveryZip}
+                          onChangeText={(val) => {
+                            setDeliveryZip(val);
+                            setDeliveryLat(null);
+                            setDeliveryLng(null);
+                            setFieldErrors((p) => ({
+                              ...p,
+                              deliveryZip: undefined,
+                              zone: undefined,
+                            }));
+                          }}
+                          accessibilityLabel="Delivery ZIP code"
+                          placeholder="93309"
+                          keyboardType="number-pad"
+                          maxLength={10}
+                          placeholderTextColor={KWALITY_COLORS.muted}
+                          style={[
+                            styles.input,
+                            fieldErrors.deliveryZip && styles.inputInvalid,
+                          ]}
+                        />
+                        {fieldErrors.deliveryZip ? (
+                          <Text style={styles.fieldErrorText}>
+                            {fieldErrors.deliveryZip}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
+
+                    <View style={styles.zoneActionRow}>
                       <TouchableOpacity
-                        key={s.placeId}
-                        onPress={() => void handleSelectSuggestion(s)}
-                        style={styles.suggestionRow}
+                        onPress={handleCheckZoneButton}
+                        disabled={geocodingAddr}
+                        accessibilityRole="button"
+                        accessibilityLabel="Check delivery zone for entered address"
+                        style={styles.zoneCheckBtn}
                       >
-                        <Ionicons name="location-outline" size={14} color={KWALITY_COLORS.red} />
-                        <Text style={styles.suggestionText} numberOfLines={1}>
-                          {s.text}
+                        {geocodingAddr ? (
+                          <ActivityIndicator
+                            size="small"
+                            color={KWALITY_COLORS.champagne}
+                          />
+                        ) : (
+                          <Ionicons
+                            name="checkmark-circle-outline"
+                            size={14}
+                            color={KWALITY_COLORS.champagne}
+                          />
+                        )}
+                        <Text style={styles.zoneCheckBtnText}>
+                          Check Delivery Zone
                         </Text>
                       </TouchableOpacity>
-                    ))}
+                      <TouchableOpacity
+                        onPress={() => setMapOpen((v) => !v)}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          mapOpen ? "Hide delivery map" : "Pick exact location on map"
+                        }
+                        style={styles.mapToggleBtn}
+                      >
+                        <Ionicons
+                          name={mapOpen ? "chevron-up" : "map-outline"}
+                          size={14}
+                          color={KWALITY_COLORS.red}
+                        />
+                        <Text style={styles.mapToggleBtnText}>
+                          {mapOpen ? "Hide Map" : "Choose on Map"}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    {mapOpen ? (
+                      <DeliveryMapPickerMobile
+                        branches={branches}
+                        activeBranchId={branchId}
+                        selectedLat={deliveryLat}
+                        selectedLng={deliveryLng}
+                        resolvingAddress={geocodingAddr}
+                        onPickCoords={handleMapPickCoords}
+                      />
+                    ) : null}
+
                     {branchDistances.length > 0 ? (
                       <View style={styles.distanceWrap}>
                         {branchDistances.map((bd) => (
@@ -798,15 +1499,23 @@ export function OrderScreen() {
                             key={bd.branchId}
                             style={[
                               styles.distanceBadge,
-                              { color: bd.withinRadius ? "#15803D" : KWALITY_COLORS.red },
+                              {
+                                color: bd.withinRadius
+                                  ? "#15803D"
+                                  : KWALITY_COLORS.red,
+                              },
                             ]}
                           >
                             {bd.shortName}: {bd.distanceMiles.toFixed(1)} mi
-                            {bd.withinRadius ? " ✓" : " (far)"}
+                            {bd.withinRadius ? " ✓" : " (outside zone)"}
                           </Text>
                         ))}
                         {recommendedBranchId && recommendedBranchId !== branchId ? (
-                          <TouchableOpacity onPress={() => setBranchId(recommendedBranchId)}>
+                          <TouchableOpacity
+                            onPress={() => setBranchId(recommendedBranchId)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Switch to closer Kwality branch"
+                          >
                             <Text style={styles.switchBranchLink}>
                               Use closer store →
                             </Text>
@@ -814,10 +1523,59 @@ export function OrderScreen() {
                         ) : null}
                       </View>
                     ) : null}
+
+                    {isOutOfZone || fieldErrors.zone ? (
+                      <View
+                        accessibilityRole="alert"
+                        style={styles.outOfZoneBox}
+                      >
+                        <Text style={styles.outOfZoneText}>
+                          {fieldErrors.zone ||
+                            `This address is outside ${activeBranch.shortName}'s ${
+                              activeBranch.deliveryRadiusMiles
+                            }-mile delivery zone. Switch to the closer store or choose Self Pickup.`}
+                        </Text>
+                        <View style={styles.outOfZoneActions}>
+                          {recommendedBranchId &&
+                          recommendedBranchId !== branchId &&
+                          branchDistances.find(
+                            (b) => b.branchId === recommendedBranchId
+                          )?.withinRadius ? (
+                            <TouchableOpacity
+                              onPress={() => setBranchId(recommendedBranchId)}
+                              style={styles.recoveryBtn}
+                            >
+                              <Text style={styles.recoveryBtnText}>
+                                Switch to Closer Store
+                              </Text>
+                            </TouchableOpacity>
+                          ) : null}
+                          <TouchableOpacity
+                            onPress={() => setOrderType("PICKUP")}
+                            style={styles.recoveryBtnOutline}
+                          >
+                            <Text style={styles.recoveryBtnOutlineText}>
+                              Switch to Self Pickup
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ) : null}
+
+                    <View style={styles.fieldGroup}>
+                      <Text style={styles.fieldLabel}>
+                        Delivery Instructions / Gate Code (optional)
+                      </Text>
+                      <TextInput
+                        value={deliveryInstructions}
+                        onChangeText={setDeliveryInstructions}
+                        accessibilityLabel="Delivery instructions and gate code"
+                        placeholder="Gate code, drop at front door, ring bell..."
+                        placeholderTextColor={KWALITY_COLORS.muted}
+                        style={styles.input}
+                      />
+                    </View>
                   </View>
-                ) : null}
-                {checkoutError ? (
-                  <Text style={styles.errorText}>{checkoutError}</Text>
                 ) : null}
               </View>
 
@@ -848,17 +1606,26 @@ export function OrderScreen() {
                       : "Kitchen Tip (Optional)"}
                   </Text>
                   <View style={styles.toggleRow}>
-                    {([0, 10, 15, 20] as const).map((pct) => (
+                    {(["0", "10", "15", "20", "custom"] as const).map((tm) => (
                       <TouchableOpacity
-                        key={pct}
-                        onPress={() => setTipPct(pct)}
+                        key={tm}
+                        onPress={() => setTipMode(tm)}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          tm === "0"
+                            ? "No tip"
+                            : tm === "custom"
+                            ? "Custom tip amount"
+                            : `${tm} percent tip`
+                        }
+                        accessibilityState={{ selected: tipMode === tm }}
                         style={{
                           flex: 1,
                           paddingVertical: 6,
                           borderRadius: 8,
                           alignItems: "center",
                           backgroundColor:
-                            tipPct === pct
+                            tipMode === tm
                               ? KWALITY_COLORS.champagne
                               : "rgba(255,255,255,0.12)",
                         }}
@@ -867,14 +1634,29 @@ export function OrderScreen() {
                           style={{
                             fontSize: 11,
                             fontWeight: "800",
-                            color: tipPct === pct ? KWALITY_COLORS.ink : "#FFF",
+                            color: tipMode === tm ? KWALITY_COLORS.ink : "#FFF",
                           }}
                         >
-                          {pct === 0 ? "None" : `${pct}%`}
+                          {tm === "0"
+                            ? "None"
+                            : tm === "custom"
+                            ? "$"
+                            : `${tm}%`}
                         </Text>
                       </TouchableOpacity>
                     ))}
                   </View>
+                  {tipMode === "custom" ? (
+                    <TextInput
+                      value={customTipInput}
+                      onChangeText={setCustomTipInput}
+                      accessibilityLabel="Custom tip dollar amount"
+                      placeholder="Enter custom tip (e.g. 5.00)"
+                      keyboardType="decimal-pad"
+                      placeholderTextColor="rgba(255,255,255,0.55)"
+                      style={styles.customTipInput}
+                    />
+                  ) : null}
                 </View>
                 {tip > 0 ? (
                   <View style={styles.sumRow}>
@@ -893,10 +1675,29 @@ export function OrderScreen() {
                   <Text style={styles.totalVal}>${total.toFixed(2)}</Text>
                 </View>
 
+                {checkoutError ? (
+                  <View
+                    accessibilityRole="alert"
+                    style={styles.summaryErrorBox}
+                  >
+                    <Ionicons
+                      name="alert-circle"
+                      size={15}
+                      color={KWALITY_COLORS.champagne}
+                    />
+                    <Text style={styles.summaryErrorText}>{checkoutError}</Text>
+                  </View>
+                ) : null}
+
                 <TouchableOpacity
                   onPress={handlePlaceOrder}
-                  disabled={submitting}
-                  style={styles.placeOrderBtn}
+                  disabled={submitting || isOutOfZone}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Pay $${total.toFixed(2)} via Stripe Checkout`}
+                  style={[
+                    styles.placeOrderBtn,
+                    (submitting || isOutOfZone) && { opacity: 0.55 },
+                  ]}
                 >
                   {submitting ? (
                     <ActivityIndicator color={KWALITY_COLORS.ink} />
@@ -906,6 +1707,10 @@ export function OrderScreen() {
                     </Text>
                   )}
                 </TouchableOpacity>
+                <Text style={styles.stripeNote}>
+                  Secure Stripe Checkout · Supports cards, Apple Pay &amp; Google
+                  Pay on eligible devices.
+                </Text>
               </View>
             </>
           )}
@@ -1053,9 +1858,17 @@ export function OrderScreen() {
                               setTrackError(
                                 "Unable to open Stripe Checkout on this device."
                               );
+                            } else if (Platform.OS !== "web") {
+                              void fetchTrackedOrder(
+                                pendingCheckout.orderNumber,
+                                false,
+                                pendingCheckout.sessionId
+                              );
                             }
                           });
                         }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Complete payment in Stripe"
                         style={styles.resumeStripeBtn}
                       >
                         <Text style={styles.resumeStripeText}>
@@ -1067,14 +1880,142 @@ export function OrderScreen() {
                       onPress={() =>
                         fetchTrackedOrder(trackedOrder.orderNumber)
                       }
+                      accessibilityRole="button"
+                      accessibilityLabel="Verify Stripe payment"
                       style={[styles.applyBtn, { paddingVertical: 10 }]}
                     >
                       <Text style={styles.applyBtnText}>
                         Verify Payment
                       </Text>
                     </TouchableOpacity>
+                    {pendingCheckout &&
+                    pendingCheckout.orderNumber.toUpperCase() ===
+                      trackedOrder.orderNumber.toUpperCase() ? (
+                      <TouchableOpacity
+                        onPress={() => {
+                          setPendingCheckout(null);
+                          setMode("CART");
+                          setCheckoutError(null);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Return to bag to edit order"
+                        style={styles.cancelPendingBtn}
+                      >
+                        <Text style={styles.cancelPendingText}>
+                          Back to Bag
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
                   </View>
                 ) : null}
+
+                {/* Self-Service Order Support Request */}
+                <View style={styles.helpSection}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setHelpOpen((v) => !v);
+                      setHelpStatus(null);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Need help with this order"
+                    accessibilityState={{ expanded: helpOpen }}
+                    style={styles.helpToggleBtn}
+                  >
+                    <Ionicons
+                      name="help-buoy-outline"
+                      size={15}
+                      color={KWALITY_COLORS.red}
+                    />
+                    <Text style={styles.helpToggleText}>
+                      Need help with this order?
+                    </Text>
+                    <Ionicons
+                      name={helpOpen ? "chevron-up" : "chevron-down"}
+                      size={14}
+                      color={KWALITY_COLORS.muted}
+                    />
+                  </TouchableOpacity>
+
+                  {helpOpen ? (
+                    <View style={styles.helpForm}>
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={{ gap: 6 }}
+                      >
+                        {HELP_ISSUES.map((issue) => {
+                          const active = helpIssue === issue;
+                          return (
+                            <TouchableOpacity
+                              key={issue}
+                              onPress={() => setHelpIssue(issue)}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: active }}
+                              style={[
+                                styles.slotChip,
+                                active && styles.slotChipActive,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.slotChipText,
+                                  active && styles.slotChipTextActive,
+                                ]}
+                              >
+                                {issue}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </ScrollView>
+                      <TextInput
+                        value={helpMessage}
+                        onChangeText={setHelpMessage}
+                        accessibilityLabel="Message for restaurant support"
+                        placeholder="Describe your request (e.g. gate code changed, missing naan)..."
+                        placeholderTextColor={KWALITY_COLORS.muted}
+                        multiline
+                        style={[styles.input, { minHeight: 72, textAlignVertical: "top" }]}
+                      />
+                      {helpStatus ? (
+                        <Text
+                          accessibilityRole="alert"
+                          style={
+                            helpStatus.kind === "success"
+                              ? styles.couponApplied
+                              : styles.errorText
+                          }
+                        >
+                          {helpStatus.text}
+                        </Text>
+                      ) : null}
+                      <TouchableOpacity
+                        onPress={() => void handleSubmitHelp()}
+                        disabled={helpSending}
+                        accessibilityRole="button"
+                        accessibilityLabel="Send support request"
+                        style={styles.applyBtn}
+                      >
+                        {helpSending ? (
+                          <ActivityIndicator
+                            size="small"
+                            color={KWALITY_COLORS.champagne}
+                            style={{ paddingVertical: 8 }}
+                          />
+                        ) : (
+                          <Text
+                            style={[
+                              styles.applyBtnText,
+                              { textAlign: "center", paddingVertical: 10 },
+                            ]}
+                          >
+                            Send Support Request
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
+                </View>
               </View>
             </View>
           ) : null}
@@ -1532,5 +2473,236 @@ const styles = StyleSheet.create({
     color: "#FFF",
     fontSize: 12,
     fontWeight: "800",
+  },
+  scheduleBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginTop: 4,
+    borderWidth: 1,
+  },
+  scheduleBannerOpen: {
+    backgroundColor: "#F0FDF4",
+    borderColor: "#BBF7D0",
+  },
+  scheduleBannerClosed: {
+    backgroundColor: "#FFF7ED",
+    borderColor: "#FED7AA",
+  },
+  scheduleBannerText: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: "700",
+    lineHeight: 15,
+  },
+  slotChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: KWALITY_COLORS.ivory,
+    borderWidth: 1,
+    borderColor: KWALITY_COLORS.border,
+  },
+  slotChipActive: {
+    backgroundColor: KWALITY_COLORS.red,
+    borderColor: KWALITY_COLORS.red,
+  },
+  slotChipText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: KWALITY_COLORS.ink,
+  },
+  slotChipTextActive: {
+    color: "#FFFFFF",
+  },
+  promoHint: {
+    fontSize: 11,
+    color: KWALITY_COLORS.muted,
+    lineHeight: 15,
+  },
+  fieldGroup: {
+    gap: 4,
+  },
+  fieldLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: KWALITY_COLORS.ink,
+  },
+  inputInvalid: {
+    borderColor: KWALITY_COLORS.red,
+    backgroundColor: "#FEF2F2",
+  },
+  fieldErrorText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: KWALITY_COLORS.red,
+  },
+  errorSummaryBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    backgroundColor: "#FEF2F2",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+  },
+  twoColRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  zoneActionRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    alignItems: "center",
+  },
+  zoneCheckBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: KWALITY_COLORS.burgundyDark,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  zoneCheckBtnText: {
+    color: KWALITY_COLORS.champagne,
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  mapToggleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: KWALITY_COLORS.ivory,
+    borderWidth: 1,
+    borderColor: KWALITY_COLORS.border,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  mapToggleBtnText: {
+    color: KWALITY_COLORS.red,
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  outOfZoneBox: {
+    backgroundColor: "#FEF2F2",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    borderRadius: 12,
+    padding: 11,
+    gap: 8,
+  },
+  outOfZoneText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: KWALITY_COLORS.red,
+    lineHeight: 17,
+  },
+  outOfZoneActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  recoveryBtn: {
+    backgroundColor: KWALITY_COLORS.red,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  recoveryBtnText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  recoveryBtnOutline: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: KWALITY_COLORS.red,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  recoveryBtnOutlineText: {
+    color: KWALITY_COLORS.red,
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  customTipInput: {
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(234,209,150,0.45)",
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    fontSize: 12,
+    color: "#FFFFFF",
+  },
+  stripeNote: {
+    fontSize: 10,
+    color: "rgba(255,255,255,0.7)",
+    textAlign: "center",
+    marginTop: 4,
+  },
+  summaryErrorBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    backgroundColor: "rgba(220,38,38,0.28)",
+    borderWidth: 1,
+    borderColor: "rgba(252,165,165,0.65)",
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    marginTop: 6,
+  },
+  summaryErrorText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    lineHeight: 16,
+  },
+  cancelPendingBtn: {
+    backgroundColor: KWALITY_COLORS.ivory,
+    borderWidth: 1,
+    borderColor: KWALITY_COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    justifyContent: "center",
+  },
+  cancelPendingText: {
+    color: KWALITY_COLORS.ink,
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  helpSection: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: KWALITY_COLORS.cream,
+    gap: 8,
+  },
+  helpToggleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  helpToggleText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "800",
+    color: KWALITY_COLORS.red,
+  },
+  helpForm: {
+    gap: 8,
+    marginTop: 4,
   },
 });

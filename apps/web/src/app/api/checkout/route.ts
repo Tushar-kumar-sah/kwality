@@ -174,12 +174,16 @@ export async function POST(req: NextRequest) {
     );
   } catch (err) {
     console.error("Stripe checkout creation error:", err);
+    const rawMsg = err instanceof Error ? err.message : "";
+    const isInternalDbError =
+      rawMsg.includes("prisma.") ||
+      rawMsg.includes("Unique constraint") ||
+      rawMsg.includes("invocation:");
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Could not initialize Stripe checkout session.",
+        error: isInternalDbError
+          ? "Unable to create your order right now. Please try again in a moment."
+          : rawMsg || "Could not initialize Stripe checkout session.",
       },
       { status: 500, headers: CORS_HEADERS }
     );
